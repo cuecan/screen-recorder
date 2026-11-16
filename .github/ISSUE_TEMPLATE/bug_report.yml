@@ -1,0 +1,64 @@
+name: Bug report
+description: Something broke while recording, processing, editing, or exporting.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A short description of the problem and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a recording in ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Recording & capture area
+        - Audio & transcription
+        - Editor & timeline
+        - Export & FCPXML
+        - MCP server / CLI
+        - Setup & updates
+        - Other
+
+  - type: input
+    id: app-version
+    attributes:
+      label: CueCan version
+      placeholder: e.g. 0.5.2 (CueCan → About CueCan)
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: macOS version and Mac model
+      placeholder: e.g. macOS 26.2, MacBook Pro M4 Pro
+    validations:
+      required: true
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Camera, microphone, and display
+      description: Helpful for recording, audio, or lip-sync issues.
+      placeholder: e.g. Studio Display camera, Shure MV7 (USB), 5K display
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Extra details
+      description: For FCPXML issues, include the editor and version. Screenshots or short clips help.

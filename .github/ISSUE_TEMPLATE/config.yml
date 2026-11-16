@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Feature ideas
+    url: https://github.com/cuecan/screen-recorder/discussions/categories/ideas
+    about: Suggest a feature or upvote existing ideas in GitHub Discussions.
+  - name: Questions & general discussion
+    url: https://github.com/cuecan/screen-recorder/discussions
+    about: Ask a question or share workflow tips in GitHub Discussions.
