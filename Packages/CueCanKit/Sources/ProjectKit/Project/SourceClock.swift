@@ -1,5 +1,4 @@
 import Foundation
-import ProjectKit
 
 /// Converts a moment in one source's time into another's, through their sync offsets.
 ///

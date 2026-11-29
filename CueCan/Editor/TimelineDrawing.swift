@@ -201,6 +201,18 @@ struct TimelineDrawing: View {
                 }
             }
         }
+        // Smoothed cuts: a small mark across the cut, solid once its seam plays, outlined while it's being made.
+        for placed in timeline.clips.dropFirst() where placed.clip.smoothJoin {
+            let mark = CGRect(x: x(placed.timeline.start) - 4, y: top + height - 15, width: 8, height: 11)
+            guard isVisible(mark) else { continue }
+            let capsule = Path(roundedRect: mark, cornerRadius: 4)
+            if model.smoothCutsReady.contains(placed.clip.id) {
+                context.fill(capsule, with: .color(.white.opacity(0.95)))
+                context.stroke(capsule, with: .color(.black.opacity(0.35)), lineWidth: 0.5)
+            } else {
+                context.stroke(capsule, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: 1, dash: [2, 1.5]))
+            }
+        }
         // Freezes: a band along the bottom of the video lane, over the stretch that holds.
         for freeze in edit.freezes {
             for piece in edit.timelinePieces(of: freeze.range, in: freeze.source) {

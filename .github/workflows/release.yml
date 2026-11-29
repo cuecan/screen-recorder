@@ -44,6 +44,11 @@ jobs:
       - name: Choose Xcode
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
 
+      # Smooth cut's helper compiles MLX's Metal shaders (scripts/build-cuecan-ml.sh). VERIFY whether the
+      # runner's Xcode already has the Metal Toolchain; this fetches it from Apple when it doesn't.
+      - name: Get the Metal Toolchain
+        run: xcrun -f metal >/dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain
+
       - name: Check the tag against the app's version
         run: |
           version="$(grep -m1 '"MARKETING_VERSION"' CueCan.xcodeproj/project.xcproj | sed -E 's/.*: *"([^"]+)".*/\1/')"

@@ -1,6 +1,28 @@
 import Foundation
 import ProjectKit
 
+/// A smoothed cut's seam, ready to play: its file, and the cut it was made for, so a seam is only ever played
+/// at that cut (docs/decisions.md, 102).
+public struct SmoothJoinBridge: Codable, Equatable, Sendable {
+    public let file: URL
+    /// The clip before the cut, and where the voice either side of it plays, in each clip's source time.
+    public let outgoing: ClipID
+    public let outgoingEnd: TimeInterval
+    public let incomingStart: TimeInterval
+
+    public init(file: URL, outgoing: ClipID, outgoingEnd: TimeInterval, incomingStart: TimeInterval) {
+        self.file = file
+        self.outgoing = outgoing
+        self.outgoingEnd = outgoingEnd
+        self.incomingStart = incomingStart
+    }
+
+    /// Whether this seam was made for the cut between these two clips as they play now.
+    public func fits(outgoing previous: Clip, incoming clip: Clip) -> Bool {
+        previous.id == outgoing && abs(previous.playedRange.end - outgoingEnd) < 1e-6 && abs(clip.playedRange.start - incomingStart) < 1e-6
+    }
+}
+
 /// Immutable project inputs, including resolved primary audio, captured under the folder lock.
 /// A later processing pass cannot change which audio an in-flight preview or export uses.
 public struct RenderInputs: Sendable, Codable {
@@ -13,9 +35,13 @@ public struct RenderInputs: Sendable, Codable {
     /// Each source's measured levels, where they've been measured, for captions that start words on their
     /// sound (docs/decisions.md, 80).
     public let levels: [SourceID: SourceLevels]
+    /// The seams of smoothed cuts that have been made for this edit and this audio, by the clip each cut leads
+    /// into. A smoothed cut without one plays plain until its seam is made.
+    public let smoothJoinBridges: [ClipID: SmoothJoinBridge]
 
     init(folder: ProjectFolder, project: Project, edit: Edit, transcripts: TranscriptIndex,
-                spellings: [SourceID: VocabularySpellings], primaryAudio: [SourceID: URL], levels: [SourceID: SourceLevels] = [:]) {
+         spellings: [SourceID: VocabularySpellings], primaryAudio: [SourceID: URL], levels: [SourceID: SourceLevels] = [:],
+         smoothJoinBridges: [ClipID: SmoothJoinBridge] = [:]) {
         self.folder = folder
         self.project = project
         self.edit = edit
@@ -23,6 +49,29 @@ public struct RenderInputs: Sendable, Codable {
         self.spellings = spellings
         self.primaryAudio = primaryAudio
         self.levels = levels
+        self.smoothJoinBridges = smoothJoinBridges
+    }
+
+    /// The seams already made for an edit's smoothed cuts, with the model the folder's seams were made with.
+    static func bridges(folder: ProjectFolder, project: Project, edit: Edit, transcripts: TranscriptIndex,
+                        spellings: [SourceID: VocabularySpellings], primaryAudio: [SourceID: URL]) -> [ClipID: SmoothJoinBridge] {
+        guard edit.main.contains(where: \.smoothJoin), let model = folder.smoothCutModel() else { return [:] }
+        let joins = SmoothJoinPlan.joins(project: project, edit: edit, transcripts: transcripts, spellings: spellings,
+                                         primaryAudio: primaryAudio, folder: folder.url, model: model).joins
+        var bridges: [ClipID: SmoothJoinBridge] = [:]
+        for join in joins {
+            guard let file = folder.existingBridgeURL(for: join.key),
+                  let index = edit.main.firstIndex(where: { $0.id == join.clip }), index > 0 else { continue }
+            bridges[join.clip] = SmoothJoinBridge(file: file, outgoing: join.outgoing, outgoingEnd: edit.main[index - 1].playedRange.end,
+                                                  incomingStart: edit.main[index].playedRange.start)
+        }
+        return bridges
+    }
+
+    /// The same inputs with other files for the voice and the seams, such as an export's retained copies.
+    func withFiles(primaryAudio: [SourceID: URL], smoothJoinBridges: [ClipID: SmoothJoinBridge]) -> RenderInputs {
+        RenderInputs(folder: folder, project: project, edit: edit, transcripts: transcripts, spellings: spellings,
+                     primaryAudio: primaryAudio, levels: levels, smoothJoinBridges: smoothJoinBridges)
     }
 
     /// Reads everything a render needs. Each mic plays its voice cleaned with its current settings, or the raw
@@ -34,19 +83,18 @@ public struct RenderInputs: Sendable, Codable {
             let project = try folder.loadProject()
             let edit = try folder.loadEdit()
             var spellings: [SourceID: VocabularySpellings] = [:]
-            var audio: [SourceID: URL] = [:]
             var levels: [SourceID: SourceLevels] = [:]
             for source in project.sources {
                 spellings[source.id] = try folder.currentSpellings(for: source.id, terms: project.vocabulary)
                 if let track = source.primaryAudioTrack {
                     levels[source.id] = folder.loadLevels(for: source.id, original: track.file)
-                    audio[source.id] = folder.cleanedAudioURL(for: source.id, settings: edit.audio.settings(for: source.id), original: track.file)
-                        ?? (keepingEarlierCleaning ? folder.latestCleanedAudioURL(for: source.id, original: track.file) : nil)
-                        ?? track.file.url(relativeTo: folder.url)
                 }
             }
-            return RenderInputs(folder: folder, project: project, edit: edit, transcripts: try folder.loadTranscripts(fixedBy: edit),
-                                spellings: spellings, primaryAudio: audio, levels: levels)
+            let audio = folder.primaryAudio(project: project, edit: edit, keepingEarlierCleaning: keepingEarlierCleaning)
+            let transcripts = try folder.loadTranscripts(fixedBy: edit)
+            let bridges = bridges(folder: folder, project: project, edit: edit, transcripts: transcripts, spellings: spellings, primaryAudio: audio)
+            return RenderInputs(folder: folder, project: project, edit: edit, transcripts: transcripts,
+                                spellings: spellings, primaryAudio: audio, levels: levels, smoothJoinBridges: bridges)
         }
     }
 
@@ -55,7 +103,9 @@ public struct RenderInputs: Sendable, Codable {
     public func withEdit(_ change: (inout Edit) throws -> Void) rethrows -> RenderInputs {
         var edit = edit
         try change(&edit)
-        return RenderInputs(folder: folder, project: project, edit: edit, transcripts: transcripts, spellings: spellings, primaryAudio: primaryAudio, levels: levels)
+        // A seam stays only where its cut is unchanged; the composition checks that too (``SmoothJoinBridge/fits(outgoing:incoming:)``).
+        return RenderInputs(folder: folder, project: project, edit: edit, transcripts: transcripts, spellings: spellings, primaryAudio: primaryAudio,
+                            levels: levels, smoothJoinBridges: smoothJoinBridges)
     }
 
     /// Whether these inputs make the same composition as `other`, tracks and pictures alike, and differ at
@@ -74,6 +124,7 @@ public struct RenderInputs: Sendable, Codable {
             return edit
         }
         return folder.url == other.folder.url && project == other.project && primaryAudio == other.primaryAudio
+            && smoothJoinBridges == other.smoothJoinBridges
             && levels == other.levels && spellings == other.spellings && transcripts.transcripts == other.transcripts.transcripts
             && withoutMix(edit) == withoutMix(other.edit)
     }
@@ -92,6 +143,7 @@ public struct RenderInputs: Sendable, Codable {
             return edit
         }
         return folder.url == other.folder.url && project == other.project && primaryAudio == other.primaryAudio
+            && smoothJoinBridges == other.smoothJoinBridges
             && levels == other.levels && spellings == other.spellings && transcripts.transcripts == other.transcripts.transcripts
             && withoutFraming(edit) == withoutFraming(other.edit)
     }
@@ -100,7 +152,7 @@ public struct RenderInputs: Sendable, Codable {
         CaptionBuilder.cues(edit: edit, timeline: timeline, transcripts: transcripts, spellings: spellings)
     }
 
-    private enum CodingKeys: String, CodingKey { case folder, project, edit, transcripts, spellings, primaryAudio, levels }
+    private enum CodingKeys: String, CodingKey { case folder, project, edit, transcripts, spellings, primaryAudio, levels, smoothJoinBridges }
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         folder = try ProjectFolder(opening: values.decode(URL.self, forKey: .folder))
@@ -109,6 +161,7 @@ public struct RenderInputs: Sendable, Codable {
         spellings = try values.decode([SourceID: VocabularySpellings].self, forKey: .spellings)
         primaryAudio = try values.decode([SourceID: URL].self, forKey: .primaryAudio)
         levels = try values.decode([SourceID: SourceLevels].self, forKey: .levels)
+        smoothJoinBridges = try values.decode([ClipID: SmoothJoinBridge].self, forKey: .smoothJoinBridges)
         // The levels go back into the index, so words cut and overlays place as they did before encoding.
         transcripts = TranscriptIndex(try values.decode([Transcript].self, forKey: .transcripts), envelopes: levels.mapValues(\.envelope))
     }
@@ -121,5 +174,6 @@ public struct RenderInputs: Sendable, Codable {
         try values.encode(spellings, forKey: .spellings)
         try values.encode(primaryAudio, forKey: .primaryAudio)
         try values.encode(levels, forKey: .levels)
+        try values.encode(smoothJoinBridges, forKey: .smoothJoinBridges)
     }
 }

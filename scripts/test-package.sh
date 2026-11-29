@@ -10,9 +10,12 @@
 #          and sound, which needs a real Mac's hardware.
 #   quick  the test targets that need no media: the project and edit model, and the transcript logic.
 #          This is what runs on a pull request, where the machine is a virtual one.
+#   ml     Packages/CueCanML, Smooth cut's model helper, apart from CueCanKit so nothing else builds MLX.
+#          Its tests need no GPU; SwiftPM builds it only with its older build system (its README says why).
 #
 #   scripts/test-package.sh            # full, with 300 seconds for the tests themselves
 #   scripts/test-package.sh quick
+#   scripts/test-package.sh ml
 #   TEST_LIMIT=60 scripts/test-package.sh
 set -euo pipefail
 
@@ -21,9 +24,12 @@ suite="${1:-full}"
 # A test target joins the quick suite once it's known to need no media and to pass on a virtual machine.
 quick_targets='ProjectKitTests|TranscribeKitTests'
 case "$suite" in
+    ml)
+        cd "$(dirname "$0")/../Packages/CueCanML"
+        exec swift test --build-system native ;;
     full) filter=() ;;
     quick) filter=(--filter "^($quick_targets)\\.") ;;
-    *) echo "Unknown suite \"$suite\". Use full or quick." >&2; exit 2 ;;
+    *) echo "Unknown suite \"$suite\". Use full, quick or ml." >&2; exit 2 ;;
 esac
 cd "$(dirname "$0")/../Packages/CueCanKit"
 

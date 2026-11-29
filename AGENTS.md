@@ -15,6 +15,7 @@ A local MCP server (`cuecan mcp`) lets an agent such as Claude edit the same tak
   - `ProcessingKit`: what runs after a take is saved: clean, transcribe, time.
   - `UpdateKit`: updates, through Sparkle.
   - `cuecan`: the command-line helper and MCP server, embedded in the app.
+- **`Packages/CueCanML/`** builds `cuecan-ml`, Smooth cut's model on MLX, embedded beside `cuecan`. It's a package of its own so nothing else links MLX.
 - **`CueCan/`** is the SwiftUI app: views and app wiring only.
 - **`CueCanTests/`** holds unit tests that have to run inside the app. **`scripts/`** has the release script, and **`.github/workflows/`** the workflows that test pull requests and build releases.
 
@@ -29,6 +30,10 @@ cd Packages/CueCanKit && swift build && swift test
 # The same tests, stopped with a report if they stall; `quick` runs only what a pull request runs
 scripts/test-package.sh
 scripts/test-package.sh quick
+
+# Smooth cut's model helper, a package of its own: build it for the app (needs Xcode's Metal Toolchain), and test it
+scripts/build-cuecan-ml.sh
+scripts/test-package.sh ml
 
 # The app, signed ad hoc, which needs no signing team: enough to check that it compiles
 xcodebuild -project CueCan.xcodeproj -scheme CueCan -destination 'platform=macOS' \

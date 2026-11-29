@@ -166,6 +166,13 @@ final class EditorModel {
     @ObservationIgnored var isPointerDown: () -> Bool = { NSEvent.pressedMouseButtons != 0 }
     /// What the playing item was built from, so a change to the mix alone can skip the rebuild.
     @ObservationIgnored private var playingInputs: RenderInputs?
+    /// The smoothed cuts whose seam the preview plays, by the clip after each cut. A smoothed cut not in it
+    /// plays plain until its seam is made (docs/decisions.md, 102).
+    private(set) var smoothCutsReady: Set<ClipID> = []
+    /// Background processing, for the seams of smoothed cuts. Set by the view that shows the editor.
+    @ObservationIgnored var processing: ProcessingCenter?
+    /// The edit revision the seams were last asked for, so each change asks once.
+    @ObservationIgnored var smoothCutsRequestedAt: Int?
     @ObservationIgnored private var mixRequest: UUID?
     /// The latest reload. A rebuild clears `mixRequest`, so it can't also say which reload is newest.
     @ObservationIgnored private var reloadRequest: UUID?
@@ -456,6 +463,8 @@ final class EditorModel {
         watchedFiles = dates
         pruneSelection()
         loadScreenAndSound(inputs.project, primaryAudio: inputs.primaryAudio)
+        if smoothCutsReady != Set(inputs.smoothJoinBridges.keys) { smoothCutsReady = Set(inputs.smoothJoinBridges.keys) }
+        requestMissingSmoothCuts()
         playedWords = PlayedWord.project(edit: inputs.edit, placements: inputs.edit.placements,
                                         transcripts: inputs.transcripts, spellings: inputs.spellings)
         rebuildSnapper()
@@ -469,9 +478,10 @@ final class EditorModel {
         readingVersion += 1
     }
 
-    /// When `project.json`, the cleaned voices, the transcripts and the screen's reading last changed.
+    /// When `project.json`, the cleaned voices, the smoothed cuts' seams, the transcripts and the screen's
+    /// reading last changed.
     private func fileDates() -> [Date?] {
-        [folder.projectFileURL, folder.editFileURL, folder.url(for: .audio), folder.url(for: .transcripts), folder.url(for: .screen)].map { url in
+        [folder.projectFileURL, folder.editFileURL, folder.url(for: .audio), folder.bridgesURL, folder.url(for: .transcripts), folder.url(for: .screen)].map { url in
             try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         }
     }
@@ -930,6 +940,7 @@ extension EditorModel {
         spellings = inputs.spellings
         history = (try? folder.history.headers()) ?? []
         timeline = EditTimeline(edit: inputs.edit, transcripts: inputs.transcripts)
+        smoothCutsReady = Set(inputs.smoothJoinBridges.keys)
         var x = 0.0
         panels = [shownShape.flatMap { inputs.project.effectiveFormat.outputs.contains($0) ? $0 : nil } ?? inputs.project.effectiveFormat.outputs[0]].map { output in
             let width = Double(output.width) * 540 / Double(output.height == 1920 ? 1920 : 1080) * (output == .vertical ? 1 : 1)

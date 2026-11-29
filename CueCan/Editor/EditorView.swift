@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import ProjectKit
 import RenderKit
 import SwiftUI
@@ -63,8 +64,15 @@ struct EditorView: View {
             }
         }
         .background(EditorKeyboardMonitor(model: model))
-        .task { await model.watch() }
+        .task {
+            model.processing = app.processing
+            await model.watch()
+        }
         .onAppear { isVisible = true; updateBackgroundActivity() }
+        // New Smooth cut weights make new seams (docs/decisions.md, 102).
+        .onReceive(NotificationCenter.default.publisher(for: .smoothCutModelChanged)) { _ in
+            if model.edit?.main.contains(where: \.smoothJoin) == true { app.processing.process(model.folder) }
+        }
         .onChange(of: model.isPreparing) {
             if isVisible { updateBackgroundActivity() }
         }

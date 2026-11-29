@@ -13,8 +13,8 @@ enum MCPServer {
         A new recording starts with the whole take as one clip, so a good pass is list_projects, get_transcript, then \
         cut from it with cut, keep and remove_silences (add_clip adds more). Nothing is cut automatically: retakes, fillers and pauses are marked for you to decide. \
         Keep the last complete take of each line. get_screen_timeline shows what happened on screen, for waits to \
-        cut, freeze_screen or set_speed. Look at your cuts with preview_frames before render. Every change can be \
-        undone.
+        cut, freeze_screen or set_speed. Look at your cuts with preview_frames before render. An abrupt cut in the \
+        middle of a sentence can be smoothed with set_smooth_join. Every change can be undone.
         The creator edits the same project in CueCan's editor: get_editor_state gives their playhead and \
         selection, so "cut here" works. Edges they placed by hand are theirs; your broad passes leave them alone.
         The app works with CueCan (cuecan.com), where a video's script is planned as beats.

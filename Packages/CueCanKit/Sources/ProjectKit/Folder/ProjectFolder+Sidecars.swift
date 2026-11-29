@@ -80,6 +80,20 @@ extension ProjectFolder {
         return FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)) ? fileURL : nil
     }
 
+    /// The voice each source plays: its cleaned voice made with its current settings, or the raw recording
+    /// until that's made. With `keepingEarlierCleaning`, a mic being cleaned again keeps its last cleaned voice
+    /// instead (docs/decisions.md, 71). The preview, the export and the smoothed cuts' seams all ask here.
+    public func primaryAudio(project: Project, edit: Edit, keepingEarlierCleaning: Bool = false) -> [SourceID: URL] {
+        var audio: [SourceID: URL] = [:]
+        for source in project.sources {
+            guard let track = source.primaryAudioTrack else { continue }
+            audio[source.id] = cleanedAudioURL(for: source.id, settings: edit.audio.settings(for: source.id), original: track.file)
+                ?? (keepingEarlierCleaning ? latestCleanedAudioURL(for: source.id, original: track.file) : nil)
+                ?? track.file.url(relativeTo: url)
+        }
+        return audio
+    }
+
     /// Records a cleaned voice whose file is already written in `audio/`.
     public func saveCleanedAudio(_ record: CleanedAudio, purpose: CleanedAudio.Purpose = .preview) throws {
         try withLock {

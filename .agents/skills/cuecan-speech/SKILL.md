@@ -38,7 +38,7 @@ swift run cuecan models download
 ## Dependencies here are pinned on purpose
 
 - **FluidAudio is pinned to one exact version,** with only its `NemoTextProcessing` trait on, because its speech-to-text code doesn't link without it. Don't move the version as a side effect of other work.
-- **MLX and its speech packages were removed.** Raise it before bringing any back.
+- **MLX lives only in `Packages/CueCanML`** (`cuecan-ml`, Smooth cut's model; docs/decisions.md, 102). `CueCanKit` runs it as a helper and never links it. Raise it before bringing MLX anywhere else.
 - **Loudness** is `AudioKit.LoudnessMeter`, a pure-Swift BS.1770 meter tested against EBU Tech 3341.
 
 ## Checking a change

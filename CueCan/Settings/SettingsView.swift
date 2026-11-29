@@ -6,12 +6,12 @@ import UpdateKit
 /// Settings' tabs, remembered, so the setup element's Settings button can open it on Recording
 /// (docs/ui.md, R10).
 enum SettingsTab: String {
-    case claude, recording
+    case claude, recording, models
 
     static let storageKey = "settingsTab"
 }
 
-/// Settings (docs/ui.md, board 12): connecting Claude, and where recordings go.
+/// Settings (docs/ui.md, board 12): connecting Claude, where recordings go, and the models on this Mac.
 struct SettingsView: View {
     @AppStorage(SettingsTab.storageKey) private var tab = SettingsTab.claude.rawValue
 
@@ -19,6 +19,8 @@ struct SettingsView: View {
         TabView(selection: $tab) {
             Tab("Claude", systemImage: "sparkles", value: SettingsTab.claude.rawValue) { ClaudeSettings() }
             Tab("Recording", systemImage: "record.circle", value: SettingsTab.recording.rawValue) { RecordingSettings() }
+            // docs/decisions.md, 103.
+            Tab("Models", systemImage: "cpu", value: SettingsTab.models.rawValue) { ModelsSettings() }
         }
         // A grouped form brings its own margins.
         .frame(width: 560)

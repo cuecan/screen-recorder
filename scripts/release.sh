@@ -23,9 +23,9 @@
 # latest release's feed. DOWNLOAD_URL_PREFIX is where the DMG will be downloaded from.
 #
 # The build number goes up with every release: Sparkle compares it (CFBundleVersion) to decide what's newer.
-# It is the number of commits plus BUILD_BASE. The base is there because the history was started again after
-# builds had shipped with numbers up to 48, and a count that began again below them would never be offered
-# as an update. BUILD overrides the whole number.
+# It is the number of commits plus BUILD_BASE. The base stays above earlier shipped builds so rewriting the
+# repository's history never lowers the build number below an already-installed copy. BUILD overrides the
+# whole number.
 set -eu
 
 IDENTITY="${IDENTITY:-Developer ID Application: Jelled Media, LLC (YQ8JJV3BCS)}"
@@ -38,7 +38,7 @@ SKIP_NOTARIZE=0
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="${OUT:-$root/build/release}"
-BUILD_BASE=100
+BUILD_BASE=200
 BUILD="${BUILD:-$((BUILD_BASE + $(git -C "$root" rev-list --count HEAD)))}"
 # The day the build is made, in UTC. The beta stops starting recordings 30 days after it
 # (docs/decisions.md, 98), so a release has to follow within that time.
@@ -49,11 +49,21 @@ archive="$out/CueCan.xcarchive"
 source_packages="${SOURCE_PACKAGES:-$root/build/SourcePackages}"
 app="$archive/Products/Applications/CueCan.app"
 helper="$app/Contents/Helpers/cuecan"
+model_helper="$app/Contents/Helpers/cuecan-ml"
 
 say() { printf '\n== %s\n' "$1"; }
 
 rm -rf "$out"
 mkdir -p "$out"
+
+say "Building Smooth cut's helper"
+# cuecan-ml runs Smooth cut's model on MLX, which needs Xcode's Metal Toolchain, so it's built apart from the
+# archive; the archive's "Embed cuecan-ml" phase copies it in and signs it, and fails without it.
+"$root/scripts/build-cuecan-ml.sh" > "$out/cuecan-ml.log" 2>&1 || {
+    tail -40 "$out/cuecan-ml.log"
+    echo "Building cuecan-ml failed. The whole log is $out/cuecan-ml.log" >&2
+    exit 1
+}
 
 say "Archiving the Release build"
 # ARCHS is given here as well as in the project, because the project's setting doesn't reach the packages:
@@ -101,7 +111,7 @@ codesign --verify --deep --strict --verbose=2 "$app"
 # The app, the helper it runs and Sparkle's tools must all carry the Developer ID, the hardened runtime and
 # a secure timestamp, or the notary service refuses the upload.
 echo "$sparkle_parts" > "$out/signed-parts"
-{ echo "$app"; echo "$helper"; cat "$out/signed-parts"; } | while IFS= read -r item; do
+{ echo "$app"; echo "$helper"; echo "$model_helper"; cat "$out/signed-parts"; } | while IFS= read -r item; do
     details="$(codesign -dvv "$item" 2>&1)"
     echo "$details" | grep -q "Authority=Developer ID Application" || { echo "$item isn't signed with the Developer ID." >&2; exit 1; }
     echo "$details" | grep -q "flags=.*runtime" || { echo "$item doesn't have the hardened runtime." >&2; exit 1; }

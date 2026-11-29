@@ -46,6 +46,13 @@ struct TimelineActions: View {
                 item("Trim start", "[", .option) { model.trimToPlayhead(.start) }
                 item("Trim end", "]", .option) { model.trimToPlayhead(.end) }
             }
+            if let clip = model.cutForCommand {
+                SmoothCutButton(model: model, clip: clip)
+            } else {
+                Button(EditorModel.smoothCutTitle) {}
+                    .disabled(true)
+                    .help("Put the playhead on a cut, or select the clip after it.")
+            }
             Divider()
             // The broad pass, without an agent: the selected clips, or the whole edit.
             Button(model.passScope == nil ? "Remove silences" : "Remove silences in selection") { model.removeSilences() }
@@ -78,5 +85,19 @@ struct TimelineActions: View {
             }
         }
         .keyboardShortcut(key, modifiers: modifiers)
+    }
+}
+
+/// Smooths one cut, or plays it plain again, with a check beside it when it's smoothed.
+struct SmoothCutButton: View {
+    let model: EditorModel
+    let clip: ClipID
+
+    var body: some View {
+        let isOn = model.isSmoothed(clip)
+        let problem = isOn ? nil : model.smoothCutProblem(for: clip)
+        Toggle(EditorModel.smoothCutTitle, isOn: Binding(get: { isOn }, set: { model.setSmoothCut($0, for: [clip], processing: model.processing) }))
+            .disabled(problem != nil)
+            .help(problem ?? "Blends your voice across the cut so mid-sentence edits sound natural.")
     }
 }

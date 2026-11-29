@@ -62,6 +62,20 @@
           ],
           "shell": "/bin/sh",
           "script": "\"$SRCROOT/scripts/embed-cuecan-cli.sh\"\n",
+        }, {
+          "kind": "script",
+          "name": "Embed cuecan-ml",
+          "input-paths": [
+            "$(SRCROOT)/scripts/embed-cuecan-ml.sh",
+            "$(SRCROOT)/build/cuecan-ml/cuecan-ml",
+            "$(SRCROOT)/build/cuecan-ml/mlx.metallib",
+          ],
+          "output-paths": [
+            "$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/cuecan-ml",
+            "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/mlx.metallib",
+          ],
+          "shell": "/bin/sh",
+          "script": "\"$SRCROOT/scripts/embed-cuecan-ml.sh\"\n",
         },
       ],
       "package-product-members": [

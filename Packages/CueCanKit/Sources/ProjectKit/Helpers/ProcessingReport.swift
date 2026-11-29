@@ -7,8 +7,12 @@ public struct ProcessingReport: Codable, Sendable, Equatable {
     public var cleaned: [SourceID] = []
     public var screensRead: [SourceID] = []
     public var failures: [SourceID: String] = [:]
+    /// The smoothed cuts' seams made after processing, when the edit smooths any (docs/decisions.md, 102).
+    public var smoothJoins: SmoothJoinReport?
     public init() {}
     public var problem: String? {
-        failures.isEmpty ? nil : failures.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "\n")
+        let sources = failures.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+        let all = sources + [smoothJoins?.problem].compactMap { $0 }
+        return all.isEmpty ? nil : all.joined(separator: "\n")
     }
 }

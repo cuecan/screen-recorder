@@ -12,6 +12,10 @@ import ProjectKit
 /// - **The media is referenced where it is,** in the project folder: the raw screen and camera, system
 ///   audio, and the mic twice, as recorded (disabled) and cleaned without Voice or loudness, since those
 ///   belong to the other editor's mix.
+/// - **Smoothed cuts are written as plain cuts.** The mic stays as recorded and cleaned, so the other editor
+///   gets every real sample to make its own join; the seams CueCan makes (docs/decisions.md, 102) stay in its
+///   own preview and MP4. Whether connecting the seam's WAV over each cut would help in Final Cut or Resolve
+///   is VERIFY.
 /// - **Split at silences** blades every clip at each silence it plays and marks the silent pieces with a
 ///   "Silence" keyword and role, so they can all be found and deleted at once.
 ///

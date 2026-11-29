@@ -67,7 +67,7 @@ let package = Package(
         .testTarget(name: "TranscribeKitTests", dependencies: ["TranscribeKit", "ProjectKit", "AudioKit"]),
         .testTarget(name: "RenderKitTests", dependencies: ["RenderKit", "ProjectKit", "AudioKit"]),
         .testTarget(name: "RecorderKitTests", dependencies: ["RecorderKit", "ProjectKit"]),
-        .testTarget(name: "ProcessingKitTests", dependencies: ["ProcessingKit", "ProjectKit"]),
-        .testTarget(name: "CuecanTests", dependencies: ["cuecan", "ProjectKit", "RenderKit"]),
+        .testTarget(name: "ProcessingKitTests", dependencies: ["ProcessingKit", "ProjectKit", "AudioKit"]),
+        .testTarget(name: "CuecanTests", dependencies: ["cuecan", "ProjectKit", "RenderKit", "ProcessingKit"]),
     ]
 )

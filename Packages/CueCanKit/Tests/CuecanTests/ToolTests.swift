@@ -1,6 +1,7 @@
 import Foundation
 import MCP
 import Testing
+import ProcessingKit
 import ProjectKit
 import RenderKit
 @testable import cuecan
@@ -553,5 +554,61 @@ private extension CallTool.Result {
 
         let invalid = await MCPServer.call("get_diagnostics", arguments: ["log_lines": 500], context: context)
         #expect(invalid.isError == true)
+    }
+}
+
+/// Smoothing a cut through the tool (docs/decisions.md, 102). The workspace has no voice to smooth and its
+/// stand-in helper has no model, so the cut is marked and plays plain; the seam itself is ProcessingKitTests'.
+@Suite struct SmoothJoinToolTests {
+    let missingModel = SmoothCutHelper(executable: nil, model: URL(filePath: "/no/such/weights"), origin: .standard,
+                                       standardModel: URL(filePath: "/no/such/weights"))
+
+    @Test func setSmoothJoinMarksTheCutAndSaysWhyItPlaysPlain() async throws {
+        let workspace = try Workspace()
+        var context = workspace.context
+        context.smoothCut = missingModel
+        _ = await workspace.call("add_clip", ["start_word_id": "s_1", "end_word_id": "s_4"])
+        _ = await workspace.call("cut", ["start_id": "w_3"])
+        let edit = try workspace.folder.loadEdit()
+        #expect(edit.main.count == 2)
+        let second = try #require(edit.main.last?.id.description)
+
+        let arguments: [String: Value] = ["project": workspace.path, "clip_id": .string(second), "enabled": true]
+        let smoothed = await MCPServer.call("set_smooth_join", arguments: arguments, context: context)
+        #expect(smoothed.isError != true, "\(smoothed.text)")
+        #expect(smoothed.text.contains("plays plain for now"), "\(smoothed.text)")
+        #expect(try workspace.folder.loadEdit().main.last?.smoothJoin == true)
+        #expect(try workspace.folder.history.entries().last?.author == .agent("Claude"))
+        let summary = await workspace.call("get_edit")
+        #expect(summary.text.contains("smoothJoin"), "\(summary.text)")
+
+        let plain = await MCPServer.call("set_smooth_join", arguments: ["project": workspace.path, "clip_id": .string(second), "enabled": false], context: context)
+        #expect(plain.text.contains("plays plain"), "\(plain.text)")
+        #expect(try workspace.folder.loadEdit().main.last?.smoothJoin == false)
+    }
+
+    @Test func setSmoothJoinRefusesTheFirstClipAndNeedsEnabled() async throws {
+        let workspace = try Workspace()
+        var context = workspace.context
+        context.smoothCut = missingModel
+        _ = await workspace.call("add_clip", ["start_word_id": "s_1", "end_word_id": "s_4"])
+        let first = await MCPServer.call("set_smooth_join", arguments: ["project": workspace.path, "clip_id": "c_1", "enabled": true], context: context)
+        #expect(first.isError == true)
+        #expect(first.text.contains("first on the timeline"), "\(first.text)")
+        let missing = await MCPServer.call("set_smooth_join", arguments: ["project": workspace.path, "clip_id": "c_1"], context: context)
+        #expect(missing.isError == true)
+        #expect(missing.text.contains("enabled"), "\(missing.text)")
+    }
+
+    @Test func theCommandLineSummarizesAPass() {
+        var report = SmoothJoinReport()
+        report.made = [ClipID(number: 2)]
+        report.alreadyMade = 1
+        report.skipped = [ClipID(number: 5): "This clip or the clip before it is muted."]
+        let text = CuecanCommand.smoothJoinSummary(report)
+        #expect(text.contains("Smoothed 1 cut; 1 already were."))
+        #expect(text.contains("c_5 plays plain"))
+        report.modelProblem = "Smooth cut's model isn't on this Mac."
+        #expect(CuecanCommand.smoothJoinSummary(report) == "Smooth cut's model isn't on this Mac.")
     }
 }

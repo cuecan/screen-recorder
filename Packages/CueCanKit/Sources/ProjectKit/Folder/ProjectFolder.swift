@@ -200,6 +200,7 @@ public struct ProjectFolder: Sendable, Hashable {
             let current = try loadEdit()
             var edit = current
             try change(&edit)
+            edit.settleSmoothJoins(after: current)
             guard edit != current else { return current }
             try checkSaves(edit)
             return try saveEdit(edit, replacing: current, author: author, reason: reason, redo: [])

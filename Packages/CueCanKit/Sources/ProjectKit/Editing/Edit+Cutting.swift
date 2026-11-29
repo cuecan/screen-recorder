@@ -339,7 +339,8 @@ extension Clip {
         abs(playedRange.start - time) < Edit.sliver || abs(sourceIn - time) < Edit.sliver
     }
 
-    /// The same clip under a new id.
+    /// The same clip under a new id. It starts where no cut was smoothed before: a new clip's start is a new
+    /// cut, or a split.
     func withID(_ id: ClipID) -> Clip {
         Clip(
             id: id,
@@ -349,6 +350,7 @@ extension Clip {
             startNudge: startNudge,
             endNudge: endNudge,
             startsAtSplit: startsAtSplit,
+            smoothJoin: false,
             startPlacedByHand: startPlacedByHand,
             endPlacedByHand: endPlacedByHand,
             audio: audio,

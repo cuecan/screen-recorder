@@ -18,7 +18,8 @@ struct TimelineAccessibility: View {
                         } label: { Color.clear }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Clip \(placed.index + 1), \(model.clock(placed.timeline.start)) to \(model.clock(placed.timeline.end))")
-                        .accessibilityValue(placed.clip.look.captions ? "Captions on" : "")
+                        .accessibilityValue([placed.clip.smoothJoin ? "Smooth cut" : nil, placed.clip.look.captions ? "Captions on" : nil]
+                            .compactMap { $0 }.joined(separator: ", "))
                         .accessibilityAddTraits(model.selection.clipIDs.contains(placed.clip.id) ? .isSelected : [])
                         .accessibilityActions {
                             Button("Add to selection") {
@@ -26,6 +27,11 @@ struct TimelineAccessibility: View {
                             }
                             Button("Select start edge") { model.selection = .clipEdge(clip: placed.clip.id, edge: .start) }
                             Button("Select end edge") { model.selection = .clipEdge(clip: placed.clip.id, edge: .end) }
+                            if placed.clip.smoothJoin || model.smoothCutProblem(for: placed.clip.id) == nil {
+                                Button(placed.clip.smoothJoin ? "Play the cut before it plain" : "Smooth the cut before it") {
+                                    model.setSmoothCut(!placed.clip.smoothJoin, for: [placed.clip.id], processing: model.processing)
+                                }
+                            }
                         }
                         .frame(width: rect.width, height: rect.height)
                         .position(x: rect.midX, y: rect.midY)

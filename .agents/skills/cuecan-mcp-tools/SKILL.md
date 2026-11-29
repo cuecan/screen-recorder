@@ -52,7 +52,8 @@ The app can't link the transcription code, so it runs the helper and reads JSON 
 cuecan --machine process <project>
 cuecan --machine render …
 cuecan --machine export_timeline …
-cuecan --machine models [download]
+cuecan --machine models [download | list]
+cuecan --machine smooth-joins <project>
 cuecan --machine align --project … --start_id … --text …
 ```
 

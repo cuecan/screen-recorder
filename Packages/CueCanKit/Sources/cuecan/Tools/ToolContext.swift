@@ -1,5 +1,6 @@
 import AudioKit
 import Foundation
+import ProcessingKit
 import ProjectKit
 import RenderKit
 
@@ -11,10 +12,15 @@ struct ToolContext: Sendable {
     /// Shared log read by `get_diagnostics`; overridden in tests with a temporary directory.
     var log: AppLog
 
-    init(library: ProjectLibrary = ProjectLibrary(), author: EditAuthor = .agent("Claude"), log: AppLog = .shared) {
+    /// Smooth cut's model helper and weights (docs/decisions.md, 102); overridden in tests with a stand-in.
+    var smoothCut: SmoothCutHelper
+
+    init(library: ProjectLibrary = ProjectLibrary(), author: EditAuthor = .agent("Claude"), log: AppLog = .shared,
+         smoothCut: SmoothCutHelper = .locate()) {
         self.library = library
         self.author = author
         self.log = log
+        self.smoothCut = smoothCut
     }
 
     func folder(_ arguments: ToolArguments) throws -> ProjectFolder {

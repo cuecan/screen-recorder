@@ -139,6 +139,12 @@ struct TimelineView: View {
         .onDrop(of: [.fileURL], isTargeted: nil) { providers, location in
             dropFiles(providers, at: contentPoint(location))
         }
+        // Right-clicking a cut offers to smooth it (docs/decisions.md, 102). The pointer is where the menu opens.
+        .contextMenu {
+            if let hover, let clip = model.cut(near: time(hover.x), tolerance: 6 / model.zoom) {
+                SmoothCutButton(model: model, clip: clip)
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Timeline")
         .accessibilityValue("\(model.edit?.main.count ?? 0) clips")

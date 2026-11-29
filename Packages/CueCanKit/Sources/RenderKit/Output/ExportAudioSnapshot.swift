@@ -1,7 +1,7 @@
 import Foundation
 import ProjectKit
 
-/// Retains the cleaned audio captured by a waiting export. Processing may remove superseded cleanup
+/// Retains the cleaned audio and smoothed cuts' seams captured by a waiting export. Processing may remove superseded cleanup
 /// files; hard links on the project's volume preserve their bytes without copying a recording.
 /// The owner releases these links after completion or cancellation, including queued cancellation.
 public struct ExportAudioSnapshot: Sendable {
@@ -13,7 +13,9 @@ public struct ExportAudioSnapshot: Sendable {
         let cleaned = inputs.primaryAudio.filter {
             $0.value.deletingLastPathComponent().standardizedFileURL.pathComponents == audioFolder.standardizedFileURL.pathComponents
         }
-        guard !cleaned.isEmpty else { return Self(inputs: inputs, directory: nil) }
+        // The seams of smoothed cuts are kept the same way: a later pass may remove one this export plays.
+        let bridges = inputs.smoothJoinBridges
+        guard !cleaned.isEmpty || !bridges.isEmpty else { return Self(inputs: inputs, directory: nil) }
         return try inputs.folder.withLock {
             let manager = FileManager.default
             // Keep it outside audio/: changing that directory's date would rebuild a playing preview.
@@ -26,10 +28,14 @@ public struct ExportAudioSnapshot: Sendable {
                     try manager.linkItem(at: original, to: retained)
                     audio[source] = retained
                 }
-                return Self(inputs: RenderInputs(folder: inputs.folder, project: inputs.project, edit: inputs.edit,
-                                                 transcripts: inputs.transcripts, spellings: inputs.spellings, primaryAudio: audio,
-                                                 levels: inputs.levels),
-                            directory: directory)
+                var retainedBridges = bridges
+                for (clip, bridge) in bridges {
+                    let retained = directory.appending(path: "bridge-\(clip)-\(bridge.file.lastPathComponent)")
+                    try manager.linkItem(at: bridge.file, to: retained)
+                    retainedBridges[clip] = SmoothJoinBridge(file: retained, outgoing: bridge.outgoing, outgoingEnd: bridge.outgoingEnd,
+                                                             incomingStart: bridge.incomingStart)
+                }
+                return Self(inputs: inputs.withFiles(primaryAudio: audio, smoothJoinBridges: retainedBridges), directory: directory)
             } catch {
                 try? manager.removeItem(at: directory)
                 throw RenderError.exportFailed("Couldn't keep the audio for this export. Try exporting again. \(error.localizedDescription)")

@@ -3,7 +3,7 @@ import Foundation
 /// A processing event for the app, with human wording independent of its stage identity.
 public struct ProcessingProgress: Codable, Sendable, Equatable {
     public enum Stage: String, Codable, Sendable {
-        case transcribing, applyingVocabulary, cleaning, readingScreen
+        case transcribing, applyingVocabulary, cleaning, readingScreen, smoothingCuts
     }
     public let stage: Stage
     public let source: SourceID

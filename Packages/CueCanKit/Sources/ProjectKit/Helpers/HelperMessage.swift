@@ -7,6 +7,10 @@ public enum HelperMessage: Codable, Sendable, Equatable {
     case exported(ExportResult)
     /// A fix's words timed against the audio; empty when it couldn't be (docs/decisions.md, 69).
     case aligned([AlignedWord])
+    /// What a pass making smoothed cuts' seams did (docs/decisions.md, 102).
+    case smoothed(SmoothJoinReport)
+    /// Every model CueCan runs on this Mac (docs/decisions.md, 103).
+    case models([LocalModel])
     case failed(String)
 
     public func line() throws -> String {
@@ -30,6 +34,10 @@ public enum HelperMessage: Codable, Sendable, Equatable {
             guard output.status == 0 else { throw Failure("The export stopped before it finished.") }
         case .aligned:
             guard output.status == 0 else { throw Failure("Timing the fix stopped before it finished.") }
+        case .smoothed(let report):
+            guard output.status == 0 || report.problem != nil else { throw Failure("Smoothing the cuts stopped before it finished.") }
+        case .models:
+            guard output.status == 0 else { throw Failure("Checking the models stopped before it finished.") }
         default: throw Failure("The helper stopped without reporting a result.")
         }
         return last

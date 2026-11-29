@@ -12,7 +12,8 @@ import TranscribeKit
 ///     cuecan tools                                every tool and what it does
 ///     cuecan <tool> [json] | [--name value …]     run one tool
 ///     cuecan process <project> [--no-screen-text] transcribe, clean and read the screen
-///     cuecan models [download]                    whether the speech models are here; fetch them
+///     cuecan models [download | list]             whether the speech models are here; fetch them; list every model
+///     cuecan smooth-joins <project>               make the seams of the edit's smoothed cuts
 enum CuecanCommand {
     static let usage = """
         Usage:
@@ -24,8 +25,10 @@ enum CuecanCommand {
           cuecan --machine align --project … --start_id … [--end_id …] --text …
                                                    Time a fix's words against the audio, without saving it.
           cuecan process <project>                 Transcribe, clean and read the screen of every source that needs it.
-          cuecan models [download]                 Say whether the speech models are on this Mac, or download them.
                          [--no-screen-text]        Don't read the text on screen (the app's Save screen text setting).
+          cuecan models [download]                 Say whether the speech models are on this Mac, or download them.
+          cuecan models list                       List every model CueCan uses, where it is and whether it can be read.
+          cuecan smooth-joins <project>            Make the seams of the cuts the edit smooths.
           cuecan diagnose [project]                Print a diagnostic report and recent log lines for a bug report.
 
         Set it up for Claude Code:
@@ -41,7 +44,7 @@ enum CuecanCommand {
         }
         let rest = Array(arguments.dropFirst())
         do {
-            if machine, !["process", "export_plan", "render", "export_timeline", "align", "models"].contains(command) {
+            if machine, !["process", "export_plan", "render", "export_timeline", "align", "models", "smooth-joins"].contains(command) {
                 throw ToolError.invalidValue("--machine", "this command has no structured result.")
             }
             switch command {
@@ -55,6 +58,31 @@ enum CuecanCommand {
                 let folder = try ProjectLibrary().find(try values.string("project"))
                 let timings = try await FixTimer().timings(for: try values.range(from: "start_id", to: "end_id"), as: try values.string("text"), in: folder)
                 try emit(.aligned(timings ?? []))
+            case "models" where rest.first == "list":
+                let models = SpeechModels.localModels + [await SmoothCutHelper.locate().localModel()]
+                if machine { try emit(.models(models)); return 0 }
+                for model in models {
+                    let state = switch model.state {
+                    case .readable: "readable"
+                    case .missing: "missing"
+                    case .unreadable(let reason): "unreadable: \(reason)"
+                    }
+                    print("\(model.name) (\(model.runtime == .mlx ? "MLX" : "Core ML"), \(model.role.lowercased()))\(model.isCustom ? ", chosen folder" : "")")
+                    print("  \(state)\n  \(model.path ?? "no path")")
+                }
+            case "smooth-joins":
+                guard let reference = rest.first else { throw ToolError.missingArgument("project") }
+                let folder = try ProjectLibrary().find(reference)
+                let report = try await SmoothJoinProcessor().process(folder) { event in
+                    if machine { try? emit(.progress(event)) }
+                    else { FileHandle.standardError.write(Data((event.message + "\n").utf8)) }
+                }
+                if machine {
+                    try emit(.smoothed(report))
+                    return report.problem == nil ? 0 : 1
+                }
+                print(smoothJoinSummary(report))
+                return report.problem == nil ? 0 : 1
             case "models":
                 // `models` says whether the speech models are here; `models download` fetches what's missing.
                 let wantsDownload = rest.first == "download"
@@ -89,17 +117,24 @@ enum CuecanCommand {
                 guard let reference = rest.first else { throw ToolError.missingArgument("project") }
                 let library = ProjectLibrary()
                 let folder = try library.find(reference)
-                let report = try await SourceProcessor(readsScreenText: !rest.contains("--no-screen-text")).process(folder) { event in
+                let progress: @Sendable (ProcessingProgress) -> Void = { event in
                     if machine { try? emit(.progress(event)) }
                     else { FileHandle.standardError.write(Data((event.message + "\n").utf8)) }
                 }
+                var report = try await SourceProcessor(readsScreenText: !rest.contains("--no-screen-text")).process(folder, progress: progress)
+                // The seams are made from the cleaned voice, so after cleaning. Only when the edit smooths a cut, or
+                // seams are left over from one it smoothed, which the pass removes.
+                if try folder.loadEdit().main.contains(where: \.smoothJoin) || folder.hasBridges {
+                    report.smoothJoins = try await SmoothJoinProcessor().process(folder, progress: progress)
+                }
                 if machine {
                     try emit(.processed(report))
-                    return report.failures.isEmpty ? 0 : 1
+                    return report.problem == nil ? 0 : 1
                 }
                 print("Transcribed \(report.transcribed.count), spelled \(report.spelled.count), cleaned \(report.cleaned.count), read \(report.screensRead.count) \(report.screensRead.count == 1 ? "screen" : "screens").")
                 for (source, reason) in report.failures.sorted(by: { $0.key < $1.key }) { print("\(source): \(reason)") }
-                return report.failures.isEmpty ? 0 : 1
+                if let smoothJoins = report.smoothJoins { print(smoothJoinSummary(smoothJoins)) }
+                return report.problem == nil ? 0 : 1
             case "diagnose":
                 var args: [String: Value]
                 if let first = rest.first, !first.hasPrefix("-"), !first.hasPrefix("{") {
@@ -137,6 +172,15 @@ enum CuecanCommand {
             else { FileHandle.standardError.write(Data("cuecan: \(error.localizedDescription)\n".utf8)) }
             return 1
         }
+    }
+
+    /// A smoothing pass, for a person at a terminal.
+    static func smoothJoinSummary(_ report: SmoothJoinReport) -> String {
+        if let problem = report.modelProblem { return problem }
+        var lines = ["Smoothed \(report.made.count) \(report.made.count == 1 ? "cut" : "cuts"); \(report.alreadyMade) already were."]
+        for (clip, reason) in report.skipped.sorted(by: { $0.key < $1.key }) { lines.append("\(clip) plays plain: \(reason)") }
+        for (clip, reason) in report.failures.sorted(by: { $0.key < $1.key }) { lines.append("\(clip): \(reason)") }
+        return lines.joined(separator: "\n")
     }
 
     private static func emit(_ message: HelperMessage) throws {

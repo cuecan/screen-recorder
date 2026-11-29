@@ -26,6 +26,7 @@ public enum EditError: Error, Equatable, Sendable, LocalizedError {
     case emptyFix(ItemRange)
     case invalidSpeed(Double)
     case cannotBeSaved(String)
+    case cannotSmoothJoin(ClipID, SmoothJoinProblem)
 
     public var errorDescription: String? {
         switch self {
@@ -73,6 +74,14 @@ public enum EditError: Error, Equatable, Sendable, LocalizedError {
             "A fix needs words. To take \(range) out of the video, cut it."
         case .cannotBeSaved(let problem):
             "That change can't be saved: \(problem)"
+        case .cannotSmoothJoin(let id, let problem):
+            switch problem {
+            case .firstClip: "Clip \(id) is first on the timeline, so there's no cut before it to smooth."
+            case .startsAtSplit: "Clip \(id) plays on from a split, so there's no cut before it to smooth."
+            case .muted: "Clip \(id) or the clip before it is muted, so there's no voice to smooth across the cut."
+            case .spedUp: "Clip \(id) or the clip before it is sped up. Only a cut between clips at normal speed can be smoothed."
+            case .tooShort: "Clip \(id) or the clip before it is shorter than \(String(format: "%.1f", Edit.smoothJoinMinimumClip)) s, too short to smooth the cut between them."
+            }
         case .invalidSpeed(let rate):
             "A clip plays at 1, 1.5, 2, 4 or 8 times speed, not \(rate)."
         }

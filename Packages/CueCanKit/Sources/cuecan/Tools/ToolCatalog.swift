@@ -18,6 +18,7 @@ enum ToolCatalog {
         FreezeScreenTool(),
         SetSpeedTool(),
         SetClipSoundTool(),
+        SetSmoothJoinTool(),
         SetClipFramingTool(),
         SetCameraFramingTool(),
         SetLookTool(),
