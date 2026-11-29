@@ -16,7 +16,7 @@ description: Change how CueCan cleans the voice, transcribes, times words or fin
 5. **Apply the project's vocabulary** with Parakeet CTC 110M, which also times a corrected word.
 6. **Clean the voice** into `audio/` with the take's Cleanup and Voice settings. The recording itself is never changed.
 
-Cut points depend on steps 2 and 3. A change there moves every cut an agent or a person makes by word.
+Cut points depend on steps 2 and 3, and on the levels the silence detector saves in step 3 (`audio/<source>-levels.json`): between running words, a cut by word lands in the dip before the next word's start, so word starts matter most. A change there moves every cut an agent or a person makes by word.
 
 ## The models
 

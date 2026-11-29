@@ -9,8 +9,14 @@ import Foundation
 /// - **A word, then a silence:** ``SnapSettings/trailPad`` into the silence, so the word's tail fades out.
 /// - **A silence, then a word:** ``SnapSettings/leadPad`` before the silence ends, so the word's first
 ///   sound isn't clipped.
-/// - **Two words with no silence between them:** halfway between the first's end and the second's start.
-///   There's no quiet place to cut, so this is the least bad one.
+/// - **Two words with no silence between them:** at the nearest dip in the voice's loudness before the
+///   second word starts (``SoundEnvelope/isDip(_:depth:reach:)``, the dips the blade snaps to), when the
+///   source's levels were measured. Between running words the gap is usually too short to count as a silence,
+///   but it's still a dip. The search runs back from ``dipSlack`` past the second word's start, because the
+///   timing model places starts well and only estimates ends (docs/decisions.md, 95), for up to
+///   ``dipLookBack``. It never reaches back past ``dipSlack`` after the first word's start, so neighbouring
+///   boundaries stay in order. With no dip there, or no levels, it's halfway between the first word's end and
+///   the second's start: the least bad place left (docs/decisions.md, 101).
 ///
 /// When a silence is shorter than the two pads together, both of its boundaries meet at one point,
 /// splitting it in the pads' ratio. The word before keeps the larger share when its trail pad is the
@@ -22,10 +28,21 @@ import Foundation
 public struct CutPointSnapper: Sendable {
     public let transcript: Transcript
     public let settings: SnapSettings
+    /// The source's voice loudness, in source time, for finding the gap between running words. Nil when the
+    /// levels haven't been measured: those boundaries are then the midpoint.
+    public let envelope: SoundEnvelope?
 
-    public init(transcript: Transcript, settings: SnapSettings = .default) {
+    /// How far past the next word's start the search for a dip begins, in case that start is placed a little
+    /// early, inside the gap before the word. A starting value, checked on 14 cuts from real takes (docs/audio-cut-smoothing-bakeoff-findings.md).
+    /// AUTHOR'S TAKE NEEDED by ear on more.
+    public static let dipSlack: TimeInterval = 0.03
+    /// How far back from there to look for the dip. A starting value, like ``dipSlack``.
+    public static let dipLookBack: TimeInterval = 0.3
+
+    public init(transcript: Transcript, settings: SnapSettings = .default, envelope: SoundEnvelope? = nil) {
         self.transcript = transcript
         self.settings = settings
+        self.envelope = envelope
     }
 
     private var items: [TranscriptItem] { transcript.items }
@@ -53,10 +70,25 @@ public struct CutPointSnapper: Sendable {
         case (.silence(let silence)?, .word?):
             return sharedEdge(in: silence) ?? max(silence.end - settings.leadPad, silence.start)
         case (.word(let first)?, .word(let second)?):
-            return (first.end + second.start) / 2
+            return edge(between: first, and: second)
         case (.silence(let first)?, .silence(let second)?):
             return (first.end + second.start) / 2
         }
+    }
+
+    /// Where two running words are cut: the nearest dip before the second starts, else the midpoint. With levels,
+    /// the edge stays between `dipSlack` after each word's start, so boundaries never cross even when the
+    /// timing model gives a word only a few milliseconds.
+    private func edge(between first: Word, and second: Word) -> TimeInterval {
+        let midpoint = (first.end + second.start) / 2
+        guard let envelope else { return midpoint }
+        let earliest = first.start + Self.dipSlack
+        let from = second.start + Self.dipSlack
+        let within = min(Self.dipLookBack, from - earliest)
+        if within > 0, let dip = envelope.nearestDip(from: from, forward: false, within: within) {
+            return dip
+        }
+        return min(max(midpoint, earliest), from)
     }
 
     /// Where both boundaries of a silence too short for both pads meet, or nil when the pads fit.

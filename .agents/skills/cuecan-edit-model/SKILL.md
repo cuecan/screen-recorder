@@ -59,7 +59,7 @@ An operation belongs on `Edit`, in `Editing/`, with tests. The editor's gesture 
 ## Ids and cut points
 
 - Every word and every silence has a stable id (`w_104`, `s_12`). Clips, sources and freezes have ids too. An agent cuts and keeps by a range of ids, never by quoting text.
-- A range of ids becomes clip times at the nearest real pause (`CutPointSnapper`, `EditSnapper`), so a cut doesn't clip a word.
+- A range of ids becomes clip times at the nearest real pause (`CutPointSnapper`, `EditSnapper`), so a cut doesn't clip a word. Between running words, where no pause was measured, it's the nearest dip in the source's loudness before the next word starts. The levels come from `audio/<source>-levels.json` through `TranscriptIndex`, so the app and the helper cut alike; without them it's the midpoint. Ask the index for a transcript's cut points (`transcripts.cutPoints(in:)`) rather than making a `CutPointSnapper` from the transcript alone.
 - Where words don't help, operations take exact times.
 - An edge a person placed by hand is theirs (`startPlacedByHand`, `endPlacedByHand`). Broad passes such as removing silences skip any cut that would move one.
 

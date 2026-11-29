@@ -79,7 +79,7 @@ extension Edit {
         switch overlay.over {
         case .words(let words):
             guard let transcript = try? transcripts.transcript(containing: words),
-                let time = try? CutPointSnapper(transcript: transcript, settings: snapping).timeRange(for: words)
+                let time = try? transcripts.cutPoints(in: transcript, settings: snapping).timeRange(for: words)
             else { return [] }
             source = transcript.source
             range = time

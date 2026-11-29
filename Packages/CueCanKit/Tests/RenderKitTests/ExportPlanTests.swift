@@ -25,6 +25,30 @@ struct ExportPlanTests {
         #expect(try String(contentsOf: existing, encoding: .utf8) == "Earlier export")
     }
 
+    @Test func theHelperSnapshotKeepsEachSourcesLevelsForCutPoints() throws {
+        // Words cut and overlays place at the gaps the levels find; the helper must see the same levels.
+        let url = FileManager.default.temporaryDirectory.appending(path: "cuecan-export-levels-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let folder = try ProjectFolder.create(at: url, title: "Levels")
+        let mic = FileReference.inProject("recordings/mic.wav")
+        try folder.updateProject {
+            $0.addSource(name: "Take", origin: .recorded, tracks: [SourceTrack(kind: .microphone, file: mic, media: MediaInfo(duration: 3))])
+        }
+        let source = SourceID(number: 1)
+        try folder.addTranscript(TranscriptDraft(engine: "test", silenceDetector: "energy", language: "en", audioDuration: 3, items: [
+            .word(.init(text: "have", start: 0.5, end: 0.92)), .word(.init(text: "uh", start: 0.92, end: 0.96)),
+        ]), for: source)
+        var levels = [Double](repeating: -20, count: 300)
+        levels[77] = -34; levels[78] = -40; levels[79] = -34
+        let envelope = SoundEnvelope(levels: levels, frameDuration: 0.01)
+        try folder.saveLevels(SourceLevels(source: source, original: mic, detector: "energy", threshold: -50, minimumSound: 0.03, envelope: envelope))
+        let plan = ExportPlan(inputs: try RenderInputs.load(folder), destination: folder.url(for: .exports),
+                              kind: .finished(outputs: [.landscape], transcript: false, settings: .init()))
+        let decoded = try JSONDecoder().decode(ExportPlan.self, from: JSONEncoder().encode(plan))
+        #expect(plan.inputs.transcripts.envelopes[source] == envelope)
+        #expect(decoded.inputs.transcripts.envelopes[source] == envelope)
+    }
+
     @Test func bothCompositionsUseTheCapturedAudioAfterTheSidecarChanges() async throws {
         let url = FileManager.default.temporaryDirectory.appending(path: "cuecan-export-plan-\(UUID())")
         defer { try? FileManager.default.removeItem(at: url) }

@@ -44,7 +44,7 @@ extension Edit {
                 guard case .words(let anchor) = overlays[index].over,
                       transcript.contains(anchor.first), transcript.contains(anchor.last),
                       !fixed.contains(anchor.first) || !fixed.contains(anchor.last),
-                      let time = try? CutPointSnapper(transcript: transcript).timeRange(for: anchor),
+                      let time = try? transcripts.cutPoints(in: transcript).timeRange(for: anchor),
                       // A pause shorter than its padding covers no time: there's no placement to keep, and
                       // an overlay over no time can't be saved.
                       !time.isEmpty

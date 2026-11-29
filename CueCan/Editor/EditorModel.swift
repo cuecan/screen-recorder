@@ -907,7 +907,7 @@ final class EditorModel {
     /// Where a run of words plays on the timeline, first to last.
     func timelineRange(of words: ItemRange) -> TimeRange? {
         guard let edit, let transcript = try? transcripts.transcript(containing: words),
-            let time = try? CutPointSnapper(transcript: transcript).timeRange(for: words)
+            let time = try? transcripts.cutPoints(in: transcript).timeRange(for: words)
         else { return nil }
         let pieces = edit.timelinePieces(of: time, in: transcript.source)
         guard let first = pieces.first, let last = pieces.last else { return nil }

@@ -106,10 +106,11 @@ public struct RenderInputs: Sendable, Codable {
         folder = try ProjectFolder(opening: values.decode(URL.self, forKey: .folder))
         project = try values.decode(Project.self, forKey: .project)
         edit = try values.decode(Edit.self, forKey: .edit)
-        transcripts = TranscriptIndex(try values.decode([Transcript].self, forKey: .transcripts))
         spellings = try values.decode([SourceID: VocabularySpellings].self, forKey: .spellings)
         primaryAudio = try values.decode([SourceID: URL].self, forKey: .primaryAudio)
         levels = try values.decode([SourceID: SourceLevels].self, forKey: .levels)
+        // The levels go back into the index, so words cut and overlays place as they did before encoding.
+        transcripts = TranscriptIndex(try values.decode([Transcript].self, forKey: .transcripts), envelopes: levels.mapValues(\.envelope))
     }
     public func encode(to encoder: any Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)

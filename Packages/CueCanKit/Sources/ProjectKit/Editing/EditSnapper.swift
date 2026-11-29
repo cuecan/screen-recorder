@@ -18,7 +18,7 @@ public struct EditSnapper: Sendable {
         var points: [SourceID: [TimeInterval]] = [:]
         var targets: [SourceID: [TimeInterval: Target]] = [:]
         for (source, transcript) in transcripts.transcripts {
-            let snapper = CutPointSnapper(transcript: transcript, settings: snapping)
+            let snapper = transcripts.cutPoints(in: transcript, settings: snapping)
             var kinds: [TimeInterval: Target] = [:]
             func add(_ time: TimeInterval, _ target: Target) { kinds[(time * 1000).rounded() / 1000] = target }
             for (index, item) in transcript.items.enumerated() {

@@ -24,7 +24,7 @@ extension Edit {
         snapping: SnapSettings = .default
     ) throws(EditError) -> Clip {
         let transcript = try transcripts.transcript(containing: range)
-        let time = try CutPointSnapper(transcript: transcript, settings: snapping).timeRange(for: range)
+        let time = try transcripts.cutPoints(in: transcript, settings: snapping).timeRange(for: range)
         let position = position ?? main.count
         guard (0...main.count).contains(position) else {
             throw .invalidPosition(position, clipCount: main.count)
@@ -55,7 +55,7 @@ extension Edit {
         byHand: Bool = false
     ) throws(EditError) -> TimeInterval {
         let transcript = try transcripts.transcript(containing: range)
-        let time = try CutPointSnapper(transcript: transcript, settings: snapping).timeRange(for: range)
+        let time = try transcripts.cutPoints(in: transcript, settings: snapping).timeRange(for: range)
         let before = duration
         remove(time, from: transcript.source, byHand: byHand)
         return before - duration
@@ -76,7 +76,7 @@ extension Edit {
         byHand: Bool = false
     ) throws(EditError) -> TimeInterval {
         let transcript = try transcripts.transcript(containing: range)
-        let time = try CutPointSnapper(transcript: transcript, settings: snapping).timeRange(for: range)
+        let time = try transcripts.cutPoints(in: transcript, settings: snapping).timeRange(for: range)
         let before = duration
         restore(time, from: transcript.source, byHand: byHand)
         return duration - before

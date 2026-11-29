@@ -73,7 +73,7 @@ extension Edit {
         guard transcript.source == clip.source, let wordIndex = transcript.index(of: .word(word)) else {
             throw .splitOutsideClip(word, clipID)
         }
-        let time = CutPointSnapper(transcript: transcript, settings: snapping).boundary(before: wordIndex)
+        let time = transcripts.cutPoints(in: transcript, settings: snapping).boundary(before: wordIndex)
         let played = clip.playedRange
         guard time > played.start + Self.minimumClipDuration, time < played.end - Self.minimumClipDuration else {
             throw .splitOutsideClip(word, clipID)

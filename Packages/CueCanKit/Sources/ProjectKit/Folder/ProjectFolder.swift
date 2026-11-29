@@ -151,15 +151,20 @@ public struct ProjectFolder: Sendable, Hashable {
         try loadTranscripts(fixedBy: loadEdit())
     }
 
-    /// Every transcript in the project, with this edit's fixes laid over them.
+    /// Every transcript in the project, with this edit's fixes laid over them, and each transcribed source's
+    /// measured levels, which place cuts between running words (``CutPointSnapper``).
     public func loadTranscripts(fixedBy edit: Edit) throws(ProjectFolderError) -> TranscriptIndex {
         var transcripts: [Transcript] = []
+        var envelopes: [SourceID: SoundEnvelope] = [:]
         for source in try loadProject().sources {
             if let transcript = try loadTranscript(for: source.id) {
                 transcripts.append(transcript)
+                if let track = source.primaryAudioTrack, let levels = loadLevels(for: source.id, original: track.file) {
+                    envelopes[source.id] = levels.envelope
+                }
             }
         }
-        return TranscriptIndex(transcripts, fixes: edit.fixes)
+        return TranscriptIndex(transcripts, fixes: edit.fixes, envelopes: envelopes)
     }
 
     // MARK: - Writing
