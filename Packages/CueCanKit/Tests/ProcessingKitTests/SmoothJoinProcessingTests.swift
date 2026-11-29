@@ -32,7 +32,7 @@ import Testing
         let original = Self.voice(seconds: 4)
         let span = TimeRange(start: 1.85, end: 2.15)
         let result = SmoothJoinSplice.bridge(original: original, generated: original, span: span, rate: Self.rate)
-        #expect(result.samples.count == Int((SmoothJoinPlan.bridgeRange.duration * Self.rate).rounded()))
+        #expect(result.samples.count == Int((SmoothJoinSeam.standard.bridgeRange.duration * Self.rate).rounded()))
         #expect(result.lag == 0)
         #expect(abs(result.gainDB) < 1e-6)
         // The seam starts half a crossfade before the span.
@@ -153,7 +153,7 @@ import Testing
         let join = try #require(SmoothJoinPlan.joins(project: project, edit: edit, transcripts: try folder.loadTranscripts(fixedBy: edit), spellings: [:],
                                                      primaryAudio: folder.primaryAudio(project: project, edit: edit), folder: folder.url, model: model).joins.first)
         let seam = try await AudioFileReader.readMono(try #require(folder.existingBridgeURL(for: join.key)), sampleRate: Self.rate)
-        #expect(abs(seam.duration - SmoothJoinPlan.bridgeRange.duration) < 1 / Self.rate)
+        #expect(abs(seam.duration - SmoothJoinSeam.standard.bridgeRange.duration) < 1 / Self.rate)
         // The stand-in returns the window unchanged, so up to the cut the seam is the real voice before it,
         // give or take the trip to 24 kHz and back, which takes away everything above 12 kHz.
         let voice = try await AudioFileReader.readMono(folder.url.appending(path: "recordings/voice.wav"), sampleRate: Self.rate,
@@ -166,6 +166,17 @@ import Testing
         let again = try await SmoothJoinProcessor(helper: helper).process(folder)
         #expect(again.made.isEmpty)
         #expect(again.alreadyMade == 1)
+    }
+
+    @Test func aLongerSeamIsMadeAtItsLength() async throws {
+        let (folder, helper) = try await project()
+        try folder.updateEdit(author: .app, reason: "Longer") { try $0.setSmoothJoin(.long, for: ClipID(number: 2)) }
+        let report = try await SmoothJoinProcessor(helper: helper).process(folder)
+        #expect(report.made == [ClipID(number: 2)])
+        let seams = try FileManager.default.contentsOfDirectory(at: folder.bridgesURL, includingPropertiesForKeys: nil).filter { $0.pathExtension == "wav" }
+        #expect(seams.count == 1)
+        let seam = try await AudioFileReader.readMono(try #require(seams.first), sampleRate: Self.rate)
+        #expect(abs(seam.duration - SmoothJoinSeam.long.bridgeRange.duration) < 1 / Self.rate)
     }
 
     @Test func aChangedCutGetsANewSeamAndTheOldOneGoes() async throws {

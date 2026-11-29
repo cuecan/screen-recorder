@@ -350,7 +350,7 @@ extension Clip {
             startNudge: startNudge,
             endNudge: endNudge,
             startsAtSplit: startsAtSplit,
-            smoothJoin: false,
+            smoothJoinSeam: nil,
             startPlacedByHand: startPlacedByHand,
             endPlacedByHand: endPlacedByHand,
             audio: audio,

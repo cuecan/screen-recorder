@@ -32,8 +32,8 @@ public struct ExportAudioSnapshot: Sendable {
                 for (clip, bridge) in bridges {
                     let retained = directory.appending(path: "bridge-\(clip)-\(bridge.file.lastPathComponent)")
                     try manager.linkItem(at: bridge.file, to: retained)
-                    retainedBridges[clip] = SmoothJoinBridge(file: retained, outgoing: bridge.outgoing, outgoingEnd: bridge.outgoingEnd,
-                                                             incomingStart: bridge.incomingStart)
+                    retainedBridges[clip] = SmoothJoinBridge(file: retained, seam: bridge.seam, bridgeRange: bridge.bridgeRange, outgoing: bridge.outgoing,
+                                                             outgoingEnd: bridge.outgoingEnd, incomingStart: bridge.incomingStart)
                 }
                 return Self(inputs: inputs.withFiles(primaryAudio: audio, smoothJoinBridges: retainedBridges), directory: directory)
             } catch {

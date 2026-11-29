@@ -1,7 +1,7 @@
 import Foundation
 
 /// Why the cut into a clip can't be smoothed (docs/decisions.md, 102).
-public enum SmoothJoinProblem: String, Codable, Equatable, Sendable {
+public enum SmoothJoinProblem: Codable, Equatable, Sendable {
     /// The clip is first on the main track, so no cut comes before it.
     case firstClip
     /// The clip plays on from a split, so its start isn't a cut.
@@ -10,8 +10,9 @@ public enum SmoothJoinProblem: String, Codable, Equatable, Sendable {
     case muted
     /// The clip or the one before it is sped up.
     case spedUp
-    /// The clip or the one before it is too short to hold the seam and the real voice it's matched to.
-    case tooShort
+    /// The clip or the one before it is too short to hold a seam this long and the real voice it's matched
+    /// to (``SmoothJoinSeam/minimumClip``).
+    case tooShort(SmoothJoinSeam)
 }
 
 extension Edit {
@@ -19,37 +20,42 @@ extension Edit {
     /// The bake-off's windows (docs/audio-cut-smoothing-bakeoff-findings.md).
     public static let smoothJoinContext: TimeInterval = 3
 
-    /// The shortest clip either side of a smoothed cut: the half seam, its crossfade and the 200 ms of real
-    /// voice the bridge is lined up and gain-matched on, with room to spare. Shorter, the cut plays plain.
-    public static let smoothJoinMinimumClip: TimeInterval = 0.40
-
-    /// Why the cut into a main-track clip can't be smoothed, or nil when it can.
-    public func smoothJoinProblem(for clipID: ClipID) throws(EditError) -> SmoothJoinProblem? {
+    /// Why the cut into a main-track clip can't be smoothed with a seam this long, or nil when it can.
+    /// Without a seam, the clip's own, or else the standard one.
+    public func smoothJoinProblem(for clipID: ClipID, seam: SmoothJoinSeam? = nil) throws(EditError) -> SmoothJoinProblem? {
         guard let index = main.firstIndex(where: { $0.id == clipID }) else { throw .unknownClip(clipID) }
-        return smoothJoinProblem(at: index, checkingLength: true)
+        return smoothJoinProblem(at: index, checkingLength: true, seam: seam)
     }
 
     /// Why the cut into the clip at `index` can't be smoothed. A clip's length isn't checked when settling
     /// an edit, so a nudge that briefly makes a clip short doesn't take away its smoothing: the cut plays
     /// plain until it's long enough again.
-    func smoothJoinProblem(at index: Int, checkingLength: Bool) -> SmoothJoinProblem? {
+    func smoothJoinProblem(at index: Int, checkingLength: Bool, seam: SmoothJoinSeam? = nil) -> SmoothJoinProblem? {
         guard index > 0, index < main.count else { return .firstClip }
+        let seam = seam ?? main[index].smoothJoinSeam ?? .standard
         let clip = main[index]
         let previous = main[index - 1]
         if clip.startsAtSplit { return .startsAtSplit }
         if clip.isMuted || previous.isMuted || clip.speed.sound == .muted || previous.speed.sound == .muted { return .muted }
         if !clip.speed.isNormal || !previous.speed.isNormal { return .spedUp }
-        if checkingLength, min(clip.duration, previous.duration) < Self.smoothJoinMinimumClip { return .tooShort }
+        if checkingLength, min(clip.duration, previous.duration) < seam.minimumClip { return .tooShort(seam) }
         return nil
     }
 
-    /// Smooths the cut into a clip, from the clip before it, or plays it plain again.
-    public mutating func setSmoothJoin(_ enabled: Bool, for clipID: ClipID) throws(EditError) {
+    /// Smooths the cut into a clip, from the clip before it, with a seam this long, or plays it plain
+    /// again with nil.
+    public mutating func setSmoothJoin(_ seam: SmoothJoinSeam?, for clipID: ClipID) throws(EditError) {
         guard let index = main.firstIndex(where: { $0.id == clipID }) else { throw .unknownClip(clipID) }
-        if enabled, let problem = smoothJoinProblem(at: index, checkingLength: true) {
+        if let seam, let problem = smoothJoinProblem(at: index, checkingLength: true, seam: seam) {
             throw .cannotSmoothJoin(clipID, problem)
         }
-        main[index].smoothJoin = enabled
+        main[index].smoothJoinSeam = seam
+    }
+
+    /// Smooths the cut into a clip, keeping any seam length already chosen, or plays it plain again.
+    public mutating func setSmoothJoin(_ enabled: Bool, for clipID: ClipID) throws(EditError) {
+        guard let clip = main.first(where: { $0.id == clipID }) else { throw .unknownClip(clipID) }
+        try setSmoothJoin(enabled ? clip.smoothJoinSeam ?? .standard : nil, for: clipID)
     }
 
     /// Takes the smoothing off any cut that changed into a different cut, or can no longer be smoothed.

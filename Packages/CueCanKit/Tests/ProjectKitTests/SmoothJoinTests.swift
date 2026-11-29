@@ -61,7 +61,7 @@ import Testing
         #expect(throws: EditError.cannotSmoothJoin(second, .spedUp)) { try edit.setSmoothJoin(true, for: second) }
         try edit.setSpeed(.normal, for: second)
         edit.main[0].sourceOut = edit.main[0].sourceIn + 0.3
-        #expect(throws: EditError.cannotSmoothJoin(second, .tooShort)) { try edit.setSmoothJoin(true, for: second) }
+        #expect(throws: EditError.cannotSmoothJoin(second, .tooShort(.tight))) { try edit.setSmoothJoin(true, for: second) }
     }
 
     @Test func turningOffIsAlwaysAllowed() throws {
@@ -208,19 +208,83 @@ import Testing
                      Clip(id: edit.makeClipID(), source: source, sourceIn: 3.0, sourceOut: 7.0)]
         try edit.setSmoothJoin(true, for: edit.main[1].id)
         var plan = joins(edit, transcripts: [talkingHead])
-        #expect(plan.joins.first?.text == "Hello there. this is the take. This")
+        // Across the cut, a trailing period is dropped and the context window snaps out to whole words.
+        #expect(plan.joins.first?.text == "Hello there this is the take. This is")
         // A spelling replaces words; it changes the text, and so the key.
         let before = try #require(plan.joins.first?.key)
         let spelling = VocabularySpellings(source: source, terms: ["Hullo"], spellings: [.init(words: range(w(1), w(1)), text: "Hullo")])
         plan = joins(edit, transcripts: [talkingHead], spellings: [source: spelling])
-        #expect(plan.joins.first?.text == "Hullo there. this is the take. This")
+        #expect(plan.joins.first?.text == "Hullo there this is the take. This is")
         #expect(plan.joins.first?.key != before)
+    }
+
+    @Test func tightSpanFollowsTheWordsEitherSideOfTheCut() throws {
+        // Outgoing clip ends at 11.867 after "smooth" (10.96–11.44) and "cut" (11.44–11.97).
+        // Incoming clip starts at 18.917 before "Feature" (19.04–19.52) and "is" (19.52–19.68).
+        let transcript = Transcript(
+            source: source, engine: "test", silenceDetector: "none", language: "en", audioDuration: 22,
+            items: [
+                .word(Word(id: WordID(number: 1), text: "our", start: 10.80, end: 10.96)),
+                .word(Word(id: WordID(number: 2), text: "smooth", start: 10.96, end: 11.44)),
+                .word(Word(id: WordID(number: 3), text: "cut", start: 11.44, end: 11.97)),
+                .word(Word(id: WordID(number: 4), text: "Feature", start: 19.04, end: 19.52)),
+                .word(Word(id: WordID(number: 5), text: "is", start: 19.52, end: 19.68)),
+                .word(Word(id: WordID(number: 6), text: "working", start: 19.72, end: 20.10)),
+            ]
+        )
+        var edit = Edit()
+        edit.main = [Clip(id: edit.makeClipID(), source: source, sourceIn: 8.0, sourceOut: 11.867),
+                     Clip(id: edit.makeClipID(), source: source, sourceIn: 18.917, sourceOut: 22.0)]
+        try edit.setSmoothJoin(true, for: edit.main[1].id)
+        let join = try #require(joins(edit, transcripts: [transcript]).joins.first)
+        #expect(join.seam == .tight)
+        #expect(join.text == "our smooth cut feature is working")
+        // Span starts at "cut"'s start (11.44 - 11.867 = -0.427) and ends at "Feature"'s end (19.52 - 18.917 = +0.603),
+        // clamped at the midpoints with "smooth" and "is".
+        #expect(join.spanRelativeToCut.start.isClose(to: 11.44 - 11.867))
+        #expect(join.spanRelativeToCut.end.isClose(to: 19.52 - 18.917))
+        #expect(join.bridgeRange.start.isClose(to: join.spanRelativeToCut.start - 0.01))
+        #expect(join.bridgeRange.end.isClose(to: join.spanRelativeToCut.end + 0.01))
+    }
+
+    @Test func contextWindowSnapsOutwardToWholeWordBoundaries() throws {
+        // Outgoing clip runs 0..6.0 (raw context start 3.0 falls inside "banana" 2.80..3.20 -> snaps to 2.75).
+        // Incoming clip runs 8.0..14.0 (raw context end 11.0 falls inside "cherry" 10.85..11.25 -> snaps to 11.30).
+        let transcript = Transcript(
+            source: source, engine: "test", silenceDetector: "none", language: "en", audioDuration: 15,
+            items: [
+                .word(Word(id: WordID(number: 1), text: "banana", start: 2.80, end: 3.20)),
+                .word(Word(id: WordID(number: 2), text: "apple", start: 5.50, end: 5.90)),
+                .word(Word(id: WordID(number: 3), text: "orange", start: 8.10, end: 8.40)),
+                .word(Word(id: WordID(number: 4), text: "cherry", start: 10.85, end: 11.25)),
+            ]
+        )
+        var edit = Edit()
+        edit.main = [Clip(id: edit.makeClipID(), source: source, sourceIn: 0, sourceOut: 6.0),
+                     Clip(id: edit.makeClipID(), source: source, sourceIn: 8.0, sourceOut: 14.0)]
+        try edit.setSmoothJoin(true, for: edit.main[1].id)
+        let join = try #require(joins(edit, transcripts: [transcript]).joins.first)
+        // Outgoing duration snapped from 3.0 to 3.25; incoming snapped from 3.0 to 3.30.
+        #expect(join.outgoingWindow.duration.isClose(to: 3.25))
+        #expect(join.incomingWindow.duration.isClose(to: 3.30))
+        #expect(join.text == "banana apple orange cherry")
+    }
+
+    @Test func joinedTextNormalizesSentenceBoundaryWhilePreservingSpecialCapitals() {
+        #expect(SmoothJoinPlan.joinedText(outgoing: ["smooth", "cut"], incoming: ["Feature", "works"]) == "smooth cut feature works")
+        #expect(SmoothJoinPlan.joinedText(outgoing: ["smooth", "cut."], incoming: ["Feature", "works"]) == "smooth cut feature works")
+        #expect(SmoothJoinPlan.joinedText(outgoing: ["why", "not?"], incoming: ["Because"]) == "why not? Because")
+        #expect(SmoothJoinPlan.joinedText(outgoing: ["when"], incoming: ["I", "click"]) == "when I click")
+        #expect(SmoothJoinPlan.joinedText(outgoing: ["when"], incoming: ["I'm", "ready"]) == "when I'm ready")
+        #expect(SmoothJoinPlan.joinedText(outgoing: ["the"], incoming: ["API", "runs"]) == "the API runs")
+        #expect(SmoothJoinPlan.joinedText(outgoing: ["in"], incoming: ["CueCan", "now"]) == "in CueCan now")
+        #expect(SmoothJoinPlan.joinedText(outgoing: ["my"], incoming: ["Xcode", "build"], preservedTerms: ["Xcode"]) == "my Xcode build")
     }
 
     @Test func ineligibleOrVoicelessJoinsAreSkipped() throws {
         var edit = try smoothed()
         edit.main[0].sourceOut = edit.main[0].sourceIn + 0.3
-        #expect(joins(edit).skipped[edit.main[1].id] == .ineligible(.tooShort))
+        #expect(joins(edit).skipped[edit.main[1].id] == .ineligible(.tooShort(.tight)))
         var silent = project()
         silent.sources[0].tracks = []
         #expect(joins(try smoothed(), project: silent).skipped[edit.main[1].id] == .noVoice)
@@ -273,8 +337,60 @@ import Testing
     }
 
     @Test func theBridgeSpansTheSeamAndHalfACrossfadeEachSide() {
-        #expect(SmoothJoinPlan.bridgeRange.start.isClose(to: -0.16))
-        #expect(SmoothJoinPlan.bridgeRange.end.isClose(to: 0.16))
+        #expect(SmoothJoinSeam.short.bridgeRange.start.isClose(to: -0.16))
+        #expect(SmoothJoinSeam.short.bridgeRange.end.isClose(to: 0.16))
+        #expect(SmoothJoinSeam.long.bridgeRange.start.isClose(to: -0.26))
+        #expect(SmoothJoinSeam.long.bridgeRange.end.isClose(to: 0.26))
+        let asymmetric = SmoothJoinSeam.bridgeRange(forSpan: TimeRange(start: -0.4, end: 0.6))
+        #expect(asymmetric.start.isClose(to: -0.41))
+        #expect(asymmetric.end.isClose(to: 0.61))
+    }
+
+    // MARK: - The seam's mode
+
+    @Test func theSeamModeRoundTripsAndIsKeptWhenTurnedOnAgain() throws {
+        var edit = threeClips()
+        let second = edit.main[1].id
+        try edit.setSmoothJoin(.long, for: second)
+        let text = String(decoding: try ProjectJSON.encoder.encode(edit), as: UTF8.self)
+        #expect(text.contains(#""smoothJoin" : "500ms""#) || text.contains(#""smoothJoin":"500ms""#))
+        #expect(try ProjectJSON.decoder.decode(Edit.self, from: Data(text.utf8)).main[1].smoothJoinSeam == .long)
+        // On and off by the switch keeps the seam chosen while it's on.
+        try edit.setSmoothJoin(true, for: second)
+        #expect(edit.main[1].smoothJoinSeam == .long)
+        try edit.setSmoothJoin(false, for: second)
+        #expect(edit.main[1].smoothJoinSeam == nil)
+        try edit.setSmoothJoin(true, for: second)
+        #expect(edit.main[1].smoothJoinSeam == .tight)
+    }
+
+    @Test func aLongerSeamNeedsLongerClips() throws {
+        var edit = threeClips()
+        let second = edit.main[1].id
+        edit.main[0].sourceOut = edit.main[0].sourceIn + 0.45
+        try edit.setSmoothJoin(.tight, for: second)
+        #expect(throws: EditError.cannotSmoothJoin(second, .tooShort(.long))) { try edit.setSmoothJoin(.long, for: second) }
+        #expect(edit.main[1].smoothJoinSeam == .tight)
+    }
+
+    @Test func onlyTheLengthsOfferedAreSeams() {
+        #expect(SmoothJoinSeam(milliseconds: 500) == .long)
+        #expect(SmoothJoinSeam(milliseconds: 400) == nil)
+        #expect(SmoothJoinSeam(milliseconds: 300.5) == nil)
+    }
+
+    @Test func theLengthChangesTheSpanAndTheKeyButNotTheCut() throws {
+        var edit = try smoothed()
+        let short = try #require(joins(edit).joins.first)
+        let before = edit
+        try edit.setSmoothJoin(.long, for: edit.main[1].id)
+        edit.settleSmoothJoins(after: before)
+        #expect(edit.main[1].smoothJoinSeam == .long)
+        let long = try #require(joins(edit).joins.first)
+        #expect(long.key != short.key)
+        #expect(long.span.duration.isClose(to: 0.5))
+        #expect(long.span.start.isClose(to: long.cutInWindow - 0.25))
+        #expect(long.outgoingWindow == short.outgoingWindow)
     }
 
     // MARK: - The folder

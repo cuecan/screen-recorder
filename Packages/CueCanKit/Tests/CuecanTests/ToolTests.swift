@@ -580,11 +580,31 @@ private extension CallTool.Result {
         #expect(try workspace.folder.loadEdit().main.last?.smoothJoin == true)
         #expect(try workspace.folder.history.entries().last?.author == .agent("Claude"))
         let summary = await workspace.call("get_edit")
-        #expect(summary.text.contains("smoothJoin"), "\(summary.text)")
+        #expect(summary.text.contains(#""smoothJoin""#), "\(summary.text)")
+        #expect(summary.text.contains(#""tight""#), "\(summary.text)")
 
         let plain = await MCPServer.call("set_smooth_join", arguments: ["project": workspace.path, "clip_id": .string(second), "enabled": false], context: context)
         #expect(plain.text.contains("plays plain"), "\(plain.text)")
         #expect(try workspace.folder.loadEdit().main.last?.smoothJoin == false)
+    }
+
+    @Test func setSmoothJoinTakesASeamLength() async throws {
+        let workspace = try Workspace()
+        var context = workspace.context
+        context.smoothCut = missingModel
+        _ = await workspace.call("add_clip", ["start_word_id": "s_1", "end_word_id": "s_4"])
+        _ = await workspace.call("cut", ["start_id": "w_3"])
+        let second = try #require(try workspace.folder.loadEdit().main.last?.id.description)
+        let long = await MCPServer.call("set_smooth_join", arguments: ["project": workspace.path, "clip_id": .string(second), "enabled": true, "seam_ms": 500], context: context)
+        #expect(long.isError != true, "\(long.text)")
+        #expect(try workspace.folder.loadEdit().main.last?.smoothJoinSeam == .long)
+        #expect(await workspace.call("get_edit").text.contains("500ms"))
+        let odd = await MCPServer.call("set_smooth_join", arguments: ["project": workspace.path, "clip_id": .string(second), "enabled": true, "seam_ms": 400], context: context)
+        #expect(odd.isError == true)
+        #expect(odd.text.contains("300 or 500"), "\(odd.text)")
+        let plain = await MCPServer.call("set_smooth_join", arguments: ["project": workspace.path, "clip_id": .string(second), "enabled": false, "seam_ms": 300], context: context)
+        #expect(plain.isError == true)
+        #expect(try workspace.folder.loadEdit().main.last?.smoothJoinSeam == .long)
     }
 
     @Test func setSmoothJoinRefusesTheFirstClipAndNeedsEnabled() async throws {

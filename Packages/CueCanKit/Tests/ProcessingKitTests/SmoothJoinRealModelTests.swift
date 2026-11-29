@@ -24,8 +24,8 @@ import Testing
         var cuts: [Cut]
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["CUECAN_SMOOTH_E2E"] != nil))
-    func theRealModelMakesASeamForARealCut() async throws {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CUECAN_SMOOTH_E2E"] != nil), arguments: SmoothJoinSeam.allCases)
+    func theRealModelMakesASeamForARealCut(seam length: SmoothJoinSeam) async throws {
         let out = URL(filePath: try #require(ProcessInfo.processInfo.environment["CUECAN_SMOOTH_E2E"]), directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let cutsURL = URL(filePath: NSHomeDirectory()).appending(path: "bakeoff-eval/cut-smoothing/work/cuts.json")
@@ -50,7 +50,7 @@ import Testing
             edit.main = [Clip(id: ClipID(number: 1), source: source, sourceIn: cut.windowStartA, sourceOut: cut.cutOut),
                          Clip(id: ClipID(number: 2), source: source, sourceIn: cut.cutIn, sourceOut: cut.windowEndB)]
             edit.nextClipNumber = 3
-            try edit.setSmoothJoin(true, for: ClipID(number: 2))
+            try edit.setSmoothJoin(length, for: ClipID(number: 2))
         }
         // The clean voice plays as recorded here, so the project mustn't clean it again.
         try folder.updateEdit(author: .system("Test"), reason: "No cleanup") {
@@ -68,12 +68,12 @@ import Testing
                                                      spellings: [:], primaryAudio: folder.primaryAudio(project: try folder.loadProject(), edit: edit),
                                                      folder: folder.url, model: model).joins.first)
         let seam = try await AudioFileReader.readMono(try #require(folder.existingBridgeURL(for: join.key))).samples
-        #expect(seam.count == Int((SmoothJoinPlan.bridgeRange.duration * 48_000).rounded()))
+        #expect(seam.count == Int((join.bridgeRange.duration * 48_000).rounded()))
 
         // The plain window and the window with the seam crossfaded in, as the composition plays it.
         let plain = try await SmoothJoinProcessor.window(for: join)
         let rate = 48_000.0
-        let start = Int(((join.cutInWindow + SmoothJoinPlan.bridgeRange.start) * rate).rounded())
+        let start = Int(((join.cutInWindow + join.bridgeRange.start) * rate).rounded())
         let fade = Int((SmoothJoinPlan.crossfade * rate).rounded())
         var smoothed = plain
         for index in seam.indices where start + index < smoothed.count {
@@ -82,11 +82,12 @@ import Testing
             smoothed[start + index] = smoothed[start + index] * (1 - weight) + seam[index] * weight
         }
         try AudioFileWriter.writeWAV(AudioSamples(samples: plain, sampleRate: rate), to: out.appending(path: "c01-plain.wav"), encoding: .int24)
-        try AudioFileWriter.writeWAV(AudioSamples(samples: smoothed, sampleRate: rate), to: out.appending(path: "c01-smooth-cut.wav"), encoding: .int24)
+        try AudioFileWriter.writeWAV(AudioSamples(samples: smoothed, sampleRate: rate), to: out.appending(path: "c01-smooth-cut-\(length.rawValue).wav"), encoding: .int24)
         try Data("""
             weightsVersion \(model.weightsVersion), steps \(model.steps), cfg \(model.cfgStrength), sway \(model.swayCoef)
+            seam: \(length.rawValue), span: \(join.spanRelativeToCut.start) .. \(join.spanRelativeToCut.end)
             text: \(join.text)
             processor seconds, helper start included: \(elapsed.components.seconds)
-            """.utf8).write(to: out.appending(path: "c01-run.txt"))
+            """.utf8).write(to: out.appending(path: "c01-run-\(length.rawValue).txt"))
     }
 }

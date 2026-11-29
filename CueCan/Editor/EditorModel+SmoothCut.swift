@@ -8,17 +8,18 @@ extension EditorModel {
     /// The name the editor gives the feature, in every place it's offered.
     static let smoothCutTitle = "Smooth cut"
 
-    /// Why the cut into a clip can't be smoothed, in a creator's words, or nil when it can.
-    func smoothCutProblem(for clip: ClipID) -> String? {
+    /// Why the cut into a clip can't be smoothed with a seam this long, in a creator's words, or nil when it
+    /// can. Without a seam, the clip's own, or the standard one.
+    func smoothCutProblem(for clip: ClipID, seam: SmoothJoinSeam? = nil) -> String? {
         guard let edit else { return "The edit isn't open." }
         do {
-            guard let problem = try edit.smoothJoinProblem(for: clip) else { return nil }
+            guard let problem = try edit.smoothJoinProblem(for: clip, seam: seam) else { return nil }
             return switch problem {
             case .firstClip: "There's no cut before the first clip."
             case .startsAtSplit: "A split isn't a cut, so there's nothing to smooth."
             case .muted: "One side of this cut is muted."
             case .spedUp: "One side of this cut is sped up."
-            case .tooShort: "A clip either side is too short to smooth."
+            case .tooShort(let seam): "A clip either side is too short for a \(seam.label) seam."
             }
         } catch {
             return error.localizedDescription
@@ -55,6 +56,18 @@ extension EditorModel {
         guard missing, let processing else { return }
         smoothCutsRequestedAt = edit.revision
         processing.process(folder)
+    }
+
+    /// Changes the seam's length on these smoothed cuts, as one change, and has the helper make the new seams.
+    /// Cuts too short for it keep the length they have.
+    func setSmoothCutSeam(_ seam: SmoothJoinSeam, for clips: Set<ClipID>) {
+        let targets = clips.filter { clip in
+            edit?.main.first { $0.id == clip }?.smoothJoinSeam.map { $0 != seam } == true && smoothCutProblem(for: clip, seam: seam) == nil
+        }
+        guard !targets.isEmpty else { return }
+        change("Smooth cut \(seam.label)") { edit, _ in
+            for clip in targets { try edit.setSmoothJoin(seam, for: clip) }
+        }
     }
 
     /// Smooths the cuts into these clips, or plays them plain, as one change, and has the helper make any

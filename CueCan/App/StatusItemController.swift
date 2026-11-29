@@ -40,6 +40,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         menu.autoenablesItems = false
+        #if DEBUG
+        if OverlayPanel.isVisibleToScreenshots {
+            let demo = menuItem("Demo copy (visible to capture)", key: "", modifiers: []) {}
+            demo.isEnabled = false
+            menu.addItem(demo)
+            menu.addItem(.separator())
+        }
+        #endif
         if app.recorder.isActive {
             addRecordingItems(to: menu)
         } else {
@@ -55,6 +63,17 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
         update.isEnabled = app.updater.canCheckForUpdates
         menu.addItem(update)
+        #if DEBUG
+        if !OverlayPanel.isVisibleToScreenshots {
+            menu.addItem(.separator())
+            menu.addItem(menuItem("Open Demo Copy", symbol: "rectangle.on.rectangle", key: "", modifiers: []) {
+                let configuration = NSWorkspace.OpenConfiguration()
+                configuration.createsNewApplicationInstance = true
+                configuration.arguments = ["-VisibleToScreenshots", "YES"]
+                Task { try? await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) }
+            })
+        }
+        #endif
         menu.addItem(menuItem("Quit CueCan", key: "q", modifiers: .command) { NSApp.terminate(nil) })
         openMenu = menu
         item.menu = menu

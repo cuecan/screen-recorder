@@ -54,7 +54,12 @@ public final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate, @u
             throw RecorderError.noScreenRecordingPermission
         }
         guard let display = content.displays.first(where: { $0.displayID == displayID }) else { throw RecorderError.displayNotFound }
+        #if DEBUG
+        // Exclude only this process in Debug builds so a second demo copy can be recorded by this one.
+        let ownApps = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
+        #else
         let ownApps = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier || $0.bundleIdentifier == Bundle.main.bundleIdentifier }
+        #endif
         let filter = SCContentFilter(display: display, excludingApplications: ownApps, exceptingWindows: [])
         let scale = Double(filter.pointPixelScale)
 

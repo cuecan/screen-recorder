@@ -19,11 +19,18 @@ public struct Clip: Codable, Equatable, Sendable, Identifiable {
     /// Whether this clip starts where a split divided a clip. It plays on from the clip before it, and is
     /// never joined back to it, so the two can have different layouts.
     public var startsAtSplit: Bool
-    /// Whether the voice across the cut into this clip, from the clip before it, is smoothed: a short seam
-    /// centred on the cut is regenerated from the real voice either side, and the timeline keeps its length
-    /// (docs/decisions.md, 102). Only a cut between two sounding clips at normal speed can be smoothed
-    /// (``Edit/smoothJoinProblem(for:)``).
-    public var smoothJoin: Bool
+    /// The seam that smooths the voice across the cut into this clip, from the clip before it, or nil for a
+    /// plain cut. A span this long, centred on the cut, is regenerated from the real voice either side, and the
+    /// timeline keeps its length (docs/decisions.md, 102). Only a cut between two sounding clips at normal
+    /// speed can be smoothed (``Edit/smoothJoinProblem(for:seam:)``).
+    public var smoothJoinSeam: SmoothJoinSeam?
+
+    /// Whether the cut into this clip is smoothed. Turning it on keeps any seam length already chosen, or
+    /// takes the standard one.
+    public var smoothJoin: Bool {
+        get { smoothJoinSeam != nil }
+        set { smoothJoinSeam = newValue ? (smoothJoinSeam ?? .standard) : nil }
+    }
     /// Whether the creator placed an edge by hand. Claude's broad passes, such as `remove_silences`, leave
     /// these edges alone (docs/decisions.md, 56).
     public var startPlacedByHand: Bool
@@ -56,7 +63,7 @@ public struct Clip: Codable, Equatable, Sendable, Identifiable {
         startNudge: TimeInterval = 0,
         endNudge: TimeInterval = 0,
         startsAtSplit: Bool = false,
-        smoothJoin: Bool = false,
+        smoothJoinSeam: SmoothJoinSeam? = nil,
         startPlacedByHand: Bool = false,
         endPlacedByHand: Bool = false,
         audio: ClipAudio? = nil,
@@ -76,7 +83,7 @@ public struct Clip: Codable, Equatable, Sendable, Identifiable {
         self.startNudge = startNudge
         self.endNudge = endNudge
         self.startsAtSplit = startsAtSplit
-        self.smoothJoin = smoothJoin
+        self.smoothJoinSeam = smoothJoinSeam
         self.startPlacedByHand = startPlacedByHand
         self.endPlacedByHand = endPlacedByHand
         self.audio = audio
@@ -140,7 +147,7 @@ public struct Clip: Codable, Equatable, Sendable, Identifiable {
         startNudge = try container.decodeIfPresent(TimeInterval.self, forKey: .startNudge) ?? 0
         endNudge = try container.decodeIfPresent(TimeInterval.self, forKey: .endNudge) ?? 0
         startsAtSplit = try container.decodeIfPresent(Bool.self, forKey: .startsAtSplit) ?? false
-        smoothJoin = try container.decodeIfPresent(Bool.self, forKey: .smoothJoin) ?? false
+        smoothJoinSeam = try container.decodeIfPresent(SmoothJoinSeam.self, forKey: .smoothJoin)
         startPlacedByHand = try container.decodeIfPresent(Bool.self, forKey: .startPlacedByHand) ?? false
         endPlacedByHand = try container.decodeIfPresent(Bool.self, forKey: .endPlacedByHand) ?? false
         audio = try container.decodeIfPresent(ClipAudio.self, forKey: .audio)
@@ -163,7 +170,7 @@ public struct Clip: Codable, Equatable, Sendable, Identifiable {
         if startNudge != 0 { try container.encode(startNudge, forKey: .startNudge) }
         if endNudge != 0 { try container.encode(endNudge, forKey: .endNudge) }
         if startsAtSplit { try container.encode(true, forKey: .startsAtSplit) }
-        if smoothJoin { try container.encode(true, forKey: .smoothJoin) }
+        try container.encodeIfPresent(smoothJoinSeam, forKey: .smoothJoin)
         if startPlacedByHand { try container.encode(true, forKey: .startPlacedByHand) }
         if endPlacedByHand { try container.encode(true, forKey: .endPlacedByHand) }
         try container.encodeIfPresent(audio, forKey: .audio)

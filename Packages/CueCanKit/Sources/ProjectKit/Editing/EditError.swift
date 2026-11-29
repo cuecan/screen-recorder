@@ -80,7 +80,7 @@ public enum EditError: Error, Equatable, Sendable, LocalizedError {
             case .startsAtSplit: "Clip \(id) plays on from a split, so there's no cut before it to smooth."
             case .muted: "Clip \(id) or the clip before it is muted, so there's no voice to smooth across the cut."
             case .spedUp: "Clip \(id) or the clip before it is sped up. Only a cut between clips at normal speed can be smoothed."
-            case .tooShort: "Clip \(id) or the clip before it is shorter than \(String(format: "%.1f", Edit.smoothJoinMinimumClip)) s, too short to smooth the cut between them."
+            case .tooShort(let seam): "Clip \(id) or the clip before it is shorter than \(String(format: "%.1f", seam.minimumClip)) s, too short for a \(seam.label) seam across the cut between them."
             }
         case .invalidSpeed(let rate):
             "A clip plays at 1, 1.5, 2, 4 or 8 times speed, not \(rate)."

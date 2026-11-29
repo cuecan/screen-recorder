@@ -23,6 +23,9 @@ import ProjectKit
 public enum CompositionBuilder {
     /// How long the fade out and back in at each join lasts (``SmoothJoinPlan/plainJoinFade``).
     public static let joinFade: TimeInterval = SmoothJoinPlan.plainJoinFade
+    /// Extra media kept past a smoothed cut's fade-out ramp so AVFoundation's volume smoother finishes
+    /// reaching zero before the segment ends.
+    static let crossfadeTail: TimeInterval = 0.008
     /// Times are kept to the sample at 48 kHz.
     static let timescale: CMTimeScale = 48_000
     /// How a sped-up clip keeps its pitch. Spectral is AVFoundation's highest-quality pitch-kept algorithm
@@ -59,7 +62,6 @@ public enum CompositionBuilder {
         }
         // Smoothed cuts with a seam ready, by the index of the clip each leads into. The rest play plain.
         let bridged = smoothedCuts(inputs, timeline: timeline, clock: clock)
-        let inset = SmoothJoinPlan.seamSeconds / 2 - SmoothJoinPlan.crossfade / 2
         var voiceSegments: [VoiceSegment] = []
         for (index, placed) in timeline.clips.enumerated() {
             try Task.checkCancellation()
@@ -82,17 +84,20 @@ public enum CompositionBuilder {
                 }
             }
             let silent = isSilent(clip)
-            // Either side of a smoothed cut, the voice stops short of the seam and crossfades into it.
-            let trimsStart = bridged[index] != nil
-            let trimsEnd = bridged[index + 1] != nil
+            // Either side of a smoothed cut, the voice stops short of the seam and crossfades into it,
+            // keeping `crossfadeTail` past its fade-out ramp so AVFoundation's smoother finishes at zero.
+            let startInset = bridged[index].map { max(0, $0.incomingInset - Self.crossfadeTail) }
+            let endInset = bridged[index + 1].map { max(0, $0.outgoingInset - Self.crossfadeTail) }
+            let trimsStart = startInset != nil
+            let trimsEnd = endInset != nil
             var voiceRange = placed.timeline
-            if trimsStart { voiceRange.start += inset }
-            if trimsEnd { voiceRange.end -= inset }
+            voiceRange.start += startInset ?? 0
+            voiceRange.end -= endInset ?? 0
             if !silent, let voice = inputs.project.voice(of: clip, clock: clock) {
                 let cleaned = voice.isPrimary ? inputs.primaryAudio[voice.source.id] : nil
                 var range = voice.range
-                if trimsStart { range.start += inset }
-                if trimsEnd { range.end -= inset }
+                range.start += startInset ?? 0
+                range.end -= endInset ?? 0
                 try await lanes.insert(
                     voice.track,
                     file: cleaned,
@@ -112,6 +117,7 @@ public enum CompositionBuilder {
                                               playsFrom: playsThrough(previous, clip), playsOn: playsThrough(clip, next),
                                               voiceFadeIn: trimsStart ? SmoothJoinPlan.crossfade : joinFade,
                                               voiceFadeOut: trimsEnd ? SmoothJoinPlan.crossfade : joinFade,
+                                              voiceFadeOutTail: trimsEnd ? Self.crossfadeTail : 0,
                                               voice: Float(SoundLevel.volume(forGain: clip.voiceLevel)),
                                               system: Float(SoundLevel.volume(forGain: clip.systemAudioLevel))))
         }
@@ -121,7 +127,7 @@ public enum CompositionBuilder {
         var bridgeSegments: [(range: TimeRange, from: Float, to: Float)] = []
         for (index, bridge) in bridged.sorted(by: { $0.key < $1.key }) {
             let cut = timeline.clips[index].timeline.start
-            let range = TimeRange(start: cut + SmoothJoinPlan.bridgeRange.start, end: cut + SmoothJoinPlan.bridgeRange.end)
+            let range = TimeRange(start: cut + bridge.bridgeRange.start, end: cut + bridge.bridgeRange.end)
             let track = SourceTrack(kind: .audio, file: FileReference(path: bridge.file.path(percentEncoded: false)), media: MediaInfo(duration: range.duration))
             try await lanes.insert(track, file: bridge.file, mediaType: .audio, lane: .voiceBridge,
                                    sourceRange: TimeRange(start: 0, end: range.duration), at: range.start)
@@ -261,7 +267,8 @@ public enum CompositionBuilder {
                 // from one clip's to the next's.
                 for segment in voiceSegments {
                     fade(parameters, over: segment.voiceRange, fadeIn: segment.playsFrom ? nil : segment.voiceFadeIn,
-                         fadeOut: segment.playsOn ? nil : segment.voiceFadeOut, volume: segment.voice)
+                         fadeOut: segment.playsOn ? nil : segment.voiceFadeOut, fadeOutTail: segment.voiceFadeOutTail,
+                         volume: segment.voice)
                 }
             case .system:
                 for segment in voiceSegments {
@@ -269,15 +276,20 @@ public enum CompositionBuilder {
                          fadeOut: segment.playsOn ? nil : joinFade, volume: segment.system)
                 }
             case .voiceBridge:
+                // Start at silence: otherwise AVFoundation's default volume of 1 leaks into the first seam's fade-in.
+                parameters.setVolume(0, at: .zero)
                 // A seam glides from the level of the clip before the cut to the level of the clip after it.
                 for segment in bridgeSegments {
                     let fade = SmoothJoinPlan.crossfade
-                    let inner = TimeRange(start: segment.range.start + fade, end: segment.range.end - fade)
+                    let fadeInEnd = segment.range.start + fade
+                    let fadeOutEnd = segment.range.end - Self.crossfadeTail
+                    let fadeOutStart = fadeOutEnd - fade
                     parameters.setVolumeRamp(fromStartVolume: 0, toEndVolume: segment.from,
-                                             timeRange: cmRange(TimeRange(start: segment.range.start, end: inner.start)))
-                    parameters.setVolumeRamp(fromStartVolume: segment.from, toEndVolume: segment.to, timeRange: cmRange(inner))
+                                             timeRange: cmRange(TimeRange(start: segment.range.start, end: fadeInEnd)))
+                    parameters.setVolumeRamp(fromStartVolume: segment.from, toEndVolume: segment.to,
+                                             timeRange: cmRange(TimeRange(start: fadeInEnd, end: fadeOutStart)))
                     parameters.setVolumeRamp(fromStartVolume: segment.to, toEndVolume: 0,
-                                             timeRange: cmRange(TimeRange(start: inner.end, end: segment.range.end)))
+                                             timeRange: cmRange(TimeRange(start: fadeOutStart, end: fadeOutEnd)))
                 }
             case .overlayAudio(let index):
                 parameters.setVolume(Float(SoundLevel.volume(forGain: timeline.overlays[index].overlay.level)), at: .zero)
@@ -328,6 +340,7 @@ public enum CompositionBuilder {
         var playsOn: Bool
         var voiceFadeIn: TimeInterval
         var voiceFadeOut: TimeInterval
+        var voiceFadeOutTail: TimeInterval
         var voice: Float
         var system: Float
     }
@@ -344,6 +357,8 @@ public enum CompositionBuilder {
             let previous = clips[index - 1]
             guard let bridge = inputs.smoothJoinBridges[clip.id], bridge.fits(outgoing: previous, incoming: clip),
                   (try? inputs.edit.smoothJoinProblem(for: clip.id)) == .some(nil),
+                  bridge.outgoingInset < previous.duration - 0.04, bridge.incomingInset < clip.duration - 0.04,
+                  (cuts[index - 1]?.incomingInset ?? 0) + bridge.outgoingInset < previous.duration - 0.04,
                   inputs.project.voice(of: previous, clock: clock) != nil, inputs.project.voice(of: clip, clock: clock) != nil,
                   FileManager.default.fileExists(atPath: bridge.file.path(percentEncoded: false))
             else { continue }
@@ -382,9 +397,11 @@ public enum CompositionBuilder {
     /// where a length is nil. A clip that plays on from a split has no fade in, only its own level from its
     /// first sample: fading it in would dip the sound to nothing in the middle of what's being said.
     private static func fade(_ parameters: AVMutableAudioMixInputParameters, over range: TimeRange, fadeIn: TimeInterval?, fadeOut: TimeInterval?,
-                             volume: Float) {
-        let inLength = min(fadeIn ?? 0, range.duration / 2)
-        let outLength = min(fadeOut ?? 0, range.duration / 2)
+                             fadeOutTail: TimeInterval = 0, volume: Float) {
+        let tail = min(fadeOutTail, max(0, range.duration - (fadeIn ?? 0) - (fadeOut ?? 0)))
+        let active = max(0, range.duration - tail)
+        let inLength = min(fadeIn ?? 0, active / 2)
+        let outLength = min(fadeOut ?? 0, active / 2)
         if inLength > 0 {
             parameters.setVolumeRamp(
                 fromStartVolume: 0,
@@ -395,10 +412,11 @@ public enum CompositionBuilder {
             parameters.setVolume(volume, at: cmTime(range.start))
         }
         if outLength > 0 {
+            let end = range.end - tail
             parameters.setVolumeRamp(
                 fromStartVolume: volume,
                 toEndVolume: 0,
-                timeRange: cmRange(TimeRange(start: range.end - outLength, end: range.end))
+                timeRange: cmRange(TimeRange(start: end - outLength, end: end))
             )
         }
     }

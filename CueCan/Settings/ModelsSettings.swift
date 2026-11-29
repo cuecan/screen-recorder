@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Observation
 import ProjectKit
 import SwiftUI
@@ -64,7 +65,13 @@ struct ModelsSettings: View {
             case .checking:
                 Section { ProgressView().controlSize(.small).frame(maxWidth: .infinity) }
             case .failed(let message):
-                Section { Text(message).foregroundStyle(.secondary) }
+                Section {
+                    LabeledContent {
+                        Button("Try Again") { models.refresh() }
+                    } label: {
+                        Text(message).foregroundStyle(.secondary)
+                    }
+                }
             case .listed(let list):
                 Section {
                     ForEach(list) { model in
@@ -77,10 +84,10 @@ struct ModelsSettings: View {
             }
         }
         .formStyle(.grouped)
-        .toolbar {
-            Button("Refresh", systemImage: "arrow.clockwise") { models.refresh() }
-        }
+        // Checked when the tab opens and whenever CueCan comes back to the front, such as after moving a
+        // model's folder in Finder, so there's no button to remember. The list stays up while it checks.
         .onAppear { models.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in models.refresh() }
         .onChange(of: app.speechModels.state) { _, state in
             if state == .downloaded { models.refresh() }
         }

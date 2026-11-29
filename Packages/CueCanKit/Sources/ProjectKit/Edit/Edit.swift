@@ -9,7 +9,7 @@ import Foundation
 /// `history/` first.
 public struct Edit: Codable, Equatable, Sendable {
     /// The format version of `edit.json`. Bump it on any incompatible change.
-    public static let currentFormatVersion = 12
+    public static let currentFormatVersion = 14
 
     public var formatVersion: Int
     /// Goes up by one on every saved change. The app watches it to know when to rebuild the preview.

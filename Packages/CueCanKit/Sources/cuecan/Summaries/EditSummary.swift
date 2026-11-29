@@ -22,8 +22,8 @@ struct EditSummary: Encodable {
         var startNudgeMilliseconds: Int?
         var endNudgeMilliseconds: Int?
         var startsAtSplit: Bool?
-        /// The voice across the cut into this clip is smoothed (set_smooth_join).
-        var smoothJoin: Bool?
+        /// The seam smoothing the voice across the cut into this clip (set_smooth_join): "tight", "300ms" or "500ms".
+        var smoothJoin: String?
         /// The source time the clip plays, so a cut by time can name it.
         var sourceStart: Double
         var sourceEnd: Double
@@ -131,7 +131,7 @@ struct EditSummary: Encodable {
                 startNudgeMilliseconds: clip.startNudge == 0 ? nil : Self.milliseconds(clip.startNudge),
                 endNudgeMilliseconds: clip.endNudge == 0 ? nil : Self.milliseconds(clip.endNudge),
                 startsAtSplit: clip.startsAtSplit ? true : nil,
-                smoothJoin: clip.smoothJoin ? true : nil,
+                smoothJoin: clip.smoothJoinSeam?.rawValue,
                 sourceStart: Self.rounded(clip.playedRange.start),
                 sourceEnd: Self.rounded(clip.playedRange.end),
                 placedByHand: clip.startPlacedByHand || clip.endPlacedByHand

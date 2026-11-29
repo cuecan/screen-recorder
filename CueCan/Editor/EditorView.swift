@@ -167,9 +167,6 @@ struct EditorView: View {
                 .disabled(model.edit == nil)
         }
         ToolbarItem {
-            ClaudeStatus()
-        }
-        ToolbarItem {
             Button(showsInspector ? "Hide inspector" : "Show inspector", systemImage: "sidebar.right") { showsInspector.toggle() }
                 .help(showsInspector ? "Hide inspector" : "Show inspector")
         }
@@ -208,19 +205,5 @@ struct EditorView: View {
             .padding(24)
             .background(.regularMaterial, in: .rect(cornerRadius: 12))
         }
-    }
-}
-
-/// "Claude connected" in the toolbar: whether Claude has touched this Mac's projects, and how to connect it.
-private struct ClaudeStatus: View {
-    @Environment(\.openSettings) private var openSettings
-
-    var body: some View {
-        Button {
-            openSettings()
-        } label: {
-            Label("Claude", systemImage: "sparkles")
-        }
-        .help("Connect Claude in Settings to edit by asking.")
     }
 }

@@ -51,12 +51,13 @@ public struct SmoothJoinKey: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    public init(model: SmoothCutModel, seamSeconds: TimeInterval, outgoing: Side, incoming: Side, text: String) {
+    public init(model: SmoothCutModel, span: TimeRange, outgoing: Side, incoming: Side, text: String) {
         // A version line first, so changing what goes in makes every key new.
-        var lines = ["cuecan-smooth-join 1"]
+        var lines = ["cuecan-smooth-join 2"]
         func number(_ value: Double) -> String { String(format: "%.6f", value) }
         lines.append("weights \(model.weightsVersion)")
-        lines.append("sampler \(model.steps) \(number(model.cfgStrength)) \(number(model.swayCoef)) \(number(seamSeconds))")
+        lines.append("sampler \(model.steps) \(number(model.cfgStrength)) \(number(model.swayCoef))")
+        lines.append("span \(number(span.start)) \(number(span.end))")
         for (name, side) in [("out", outgoing), ("in", incoming)] {
             let settings = side.settings
             lines.append("\(name) \(side.source) \(side.track.rawValue) \(side.file)")

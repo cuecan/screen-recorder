@@ -6,14 +6,14 @@ import ProjectKit
 ///
 /// - lined up with the real voice by cross-correlation on the 200 ms either side of the span, within ±5 ms;
 /// - gain-matched to that real voice;
-/// - kept from half a crossfade before the span to half a crossfade after it (``SmoothJoinPlan/bridgeRange``),
+/// - kept from half a crossfade before the span to half a crossfade after it (``SmoothJoinSeam/bridgeRange``),
 ///   so the composition crossfades it with the real voice centred on each edge of the span.
 ///
 /// The bake-off crossfaded with equal-power curves; the composition's volume ramps are linear, which keeps
 /// the sum steady for two lined-up copies of the same voice. Whether that's audible is AUTHOR'S TAKE NEEDED.
 public enum SmoothJoinSplice {
     public struct Result: Equatable, Sendable {
-        /// The seam: ``SmoothJoinPlan/bridgeRange`` long, at the window's rate.
+        /// The seam: the span and half a crossfade either side (``SmoothJoinSeam/bridgeRange``), at the window's rate.
         public var samples: [Float]
         /// How far the model's output was shifted to line up, in samples, and the gain applied, in dB.
         public var lag: Int

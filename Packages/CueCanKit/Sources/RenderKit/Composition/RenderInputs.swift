@@ -5,21 +5,33 @@ import ProjectKit
 /// at that cut (docs/decisions.md, 102).
 public struct SmoothJoinBridge: Codable, Equatable, Sendable {
     public let file: URL
+    /// Which seam mode made this bridge.
+    public let seam: SmoothJoinSeam
+    /// Where the seam's file plays, relative to the cut (`start < 0 < end`): the regenerated span plus half a
+    /// crossfade each side.
+    public let bridgeRange: TimeRange
     /// The clip before the cut, and where the voice either side of it plays, in each clip's source time.
     public let outgoing: ClipID
     public let outgoingEnd: TimeInterval
     public let incomingStart: TimeInterval
 
-    public init(file: URL, outgoing: ClipID, outgoingEnd: TimeInterval, incomingStart: TimeInterval) {
+    public init(file: URL, seam: SmoothJoinSeam, bridgeRange: TimeRange? = nil, outgoing: ClipID, outgoingEnd: TimeInterval, incomingStart: TimeInterval) {
         self.file = file
+        self.seam = seam
+        self.bridgeRange = bridgeRange ?? seam.bridgeRange
         self.outgoing = outgoing
         self.outgoingEnd = outgoingEnd
         self.incomingStart = incomingStart
     }
 
-    /// Whether this seam was made for the cut between these two clips as they play now.
+    /// How far into the clip before the cut the voice gives way to the seam: up to the end of the left crossfade.
+    public var outgoingInset: TimeInterval { max(0, -bridgeRange.start - SmoothJoinPlan.crossfade) }
+    /// How far into the clip after the cut the voice starts again: at the start of the right crossfade.
+    public var incomingInset: TimeInterval { max(0, bridgeRange.end - SmoothJoinPlan.crossfade) }
+
+    /// Whether this seam was made for the cut between these two clips as they play now, in this mode.
     public func fits(outgoing previous: Clip, incoming clip: Clip) -> Bool {
-        previous.id == outgoing && abs(previous.playedRange.end - outgoingEnd) < 1e-6 && abs(clip.playedRange.start - incomingStart) < 1e-6
+        clip.smoothJoinSeam == seam && previous.id == outgoing && abs(previous.playedRange.end - outgoingEnd) < 1e-6 && abs(clip.playedRange.start - incomingStart) < 1e-6
     }
 }
 
@@ -62,8 +74,8 @@ public struct RenderInputs: Sendable, Codable {
         for join in joins {
             guard let file = folder.existingBridgeURL(for: join.key),
                   let index = edit.main.firstIndex(where: { $0.id == join.clip }), index > 0 else { continue }
-            bridges[join.clip] = SmoothJoinBridge(file: file, outgoing: join.outgoing, outgoingEnd: edit.main[index - 1].playedRange.end,
-                                                  incomingStart: edit.main[index].playedRange.start)
+            bridges[join.clip] = SmoothJoinBridge(file: file, seam: join.seam, bridgeRange: join.bridgeRange, outgoing: join.outgoing,
+                                                  outgoingEnd: edit.main[index - 1].playedRange.end, incomingStart: edit.main[index].playedRange.start)
         }
         return bridges
     }
