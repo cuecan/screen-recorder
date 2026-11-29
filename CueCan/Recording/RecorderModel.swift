@@ -181,7 +181,10 @@ final class RecorderModel {
         return false
     }
     private(set) var elapsed: TimeInterval = 0
-    var problem: String?
+    /// What the setup card or the panel shows when something didn't work. Logged as it appears.
+    var problem: String? {
+        didSet { if let problem, problem != oldValue { AppLog.shared.warning(.recording, "shown: \(problem)") } }
+    }
     private var cameraReadiness = DeviceReadiness()
     private var micReadiness = DeviceReadiness()
     private(set) var cameraAllowed = true
@@ -545,7 +548,7 @@ final class RecorderModel {
                 case .delivering, .waiting:
                     break
                 case .restart(let request):
-                    NSLog("CueCan: %@ is running but sending no picture; starting it again.", self.cameraName ?? "The camera")
+                    AppLog.shared.warning(.recording, "\(self.cameraName ?? "The camera") is running but sending no picture; starting it again.")
                     await self.camera.restart()
                     guard !Task.isCancelled else { return }
                     self.frameWatch?.restartFinished(request, at: ProcessInfo.processInfo.systemUptime)
@@ -574,10 +577,10 @@ final class RecorderModel {
             }
             guard let self, !Task.isCancelled, self.phase == .settingUp, self.cameraID == cameraID else { return }
             guard let face = FaceLocator.median(of: faces) else {
-                NSLog("CueCan: found no face in %@, so it stays centred.", self.cameraName ?? "the camera")
+                AppLog.shared.info(.recording, "found no face in \(self.cameraName ?? "the camera"), so it stays centred.")
                 return
             }
-            NSLog("CueCan: centred %@ on the face at %.2f, %.2f.", self.cameraName ?? "the camera", face.center.x, face.center.y)
+            AppLog.shared.info(.recording, "centred \(self.cameraName ?? "the camera") on the face at \(String(format: "%.2f", face.center.x)), \(String(format: "%.2f", face.center.y)).")
             self.faceFraming = CameraFraming(centerX: face.center.x, centerY: face.center.y, zoom: 1)
         }
     }
@@ -720,6 +723,18 @@ final class RecorderModel {
                 Task { @MainActor in self?.trackFailed(failure, attemptID: id) }
             }
             session.start()
+            let display = placement.flatMap { NSScreen.with(id: $0.displayID) }
+            AppLog.shared.info(.recording, RecordingLog.starting(.init(
+                shape: format.destination.rawValue,
+                camera: isCameraOn ? cameraName : nil,
+                cameraSize: isCameraOn ? camera.pictureSize : nil,
+                cameraRate: isCameraOn ? camera.frameRate : nil,
+                microphone: isMicOn ? micName : nil,
+                systemAudio: systemAudio,
+                displaySize: display?.frame.size,
+                displayScale: display.map { Double($0.backingScaleFactor) },
+                area: placement?.frame.size,
+                freeBytes: RecordingLog.freeBytes(at: folder.url))))
             // The screen log starts with the take's clock; a log that can't start doesn't stop the take.
             var screenLog: ScreenActivityLogger?
             if screen != nil, let placement {
@@ -729,7 +744,7 @@ final class RecorderModel {
                     try logger.start()
                     screenLog = logger
                 } catch {
-                    NSLog("CueCan: the screen log couldn't start: %@", error.localizedDescription)
+                    AppLog.shared.warning(.recording, "screen log couldn't start: \(error.localizedDescription)")
                 }
             }
             elapsed = 0
@@ -785,6 +800,7 @@ final class RecorderModel {
 
     /// The start failed before the take began: back to setting up, with the element as it was.
     private func returnToSetup(problem: String?) {
+        if problem != nil { AppLog.shared.error(.recording, "the take didn't start") }
         state = .settingUp
         self.problem = problem
         area.startCancelled()
@@ -852,7 +868,7 @@ final class RecorderModel {
                 do {
                     recorded.screenLog = try log.finish(clockOffset: recorded.clockOffset)
                 } catch {
-                    NSLog("CueCan: the screen log couldn't be saved: %@", error.localizedDescription)
+                    AppLog.shared.warning(.recording, "screen log couldn't be saved: \(error.localizedDescription)")
                 }
             }
             let source = try recorded.add(to: take.project, format: take.format)

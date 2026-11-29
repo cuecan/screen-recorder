@@ -8,10 +8,13 @@ struct ToolContext: Sendable {
     var library: ProjectLibrary
     /// Written into each history snapshot, so the app can show Claude's changes.
     var author: EditAuthor
+    /// Shared log read by `get_diagnostics`; overridden in tests with a temporary directory.
+    var log: AppLog
 
-    init(library: ProjectLibrary = ProjectLibrary(), author: EditAuthor = .agent("Claude")) {
+    init(library: ProjectLibrary = ProjectLibrary(), author: EditAuthor = .agent("Claude"), log: AppLog = .shared) {
         self.library = library
         self.author = author
+        self.log = log
     }
 
     func folder(_ arguments: ToolArguments) throws -> ProjectFolder {

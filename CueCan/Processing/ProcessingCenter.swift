@@ -56,8 +56,10 @@ final class ProcessingCenter {
             guard case .processed(let report) = try HelperMessage.result(in: output) else {
                 throw HelperMessage.Failure("Processing returned an unexpected result.")
             }
+            if let problem = report.problem { AppLog.shared.error(.processing, "helper reported problem: \(problem)") }
             return report.problem
         } catch {
+            AppLog.shared.error(.processing, "helper failed: \(error.localizedDescription)")
             return "Couldn't process the project: \(error.localizedDescription)"
         }
     }

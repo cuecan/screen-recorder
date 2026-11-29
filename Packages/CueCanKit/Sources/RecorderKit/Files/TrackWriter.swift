@@ -1,7 +1,7 @@
 import AVFoundation
 import CoreMedia
 import Foundation
-import OSLog
+import ProjectKit
 
 /// One track's file: an `AVAssetWriter` of its own, so a stalled camera never holds up the screen, writing
 /// fragmented movie files so a crash or a full disk loses seconds, not the recording (docs/decisions.md, 15).
@@ -48,7 +48,6 @@ public final class TrackWriter: @unchecked Sendable {
     private var droppedCount = 0
     private var outOfOrderCount = 0
     private var failureHandler: (@Sendable (any Error) -> Void)?
-    private static let log = Logger(subsystem: "com.jelled.CueCan", category: "recording")
     /// Where the first buffer landed on the recording's clock.
     public var firstTime: TimeInterval? { lock.withLock { first } }
     /// Where the latest buffer written landed on the recording's clock.
@@ -130,12 +129,12 @@ public final class TrackWriter: @unchecked Sendable {
             }
         }
         if firstOutOfOrder {
-            Self.log.notice("\(self.url.lastPathComponent, privacy: .public): dropped a buffer at \(time, privacy: .public) s that didn't move time on")
+            AppLog.shared.notice(.recording, "\(self.url.lastPathComponent): dropped a buffer at \(String(format: "%.3f", time)) s that didn't move time on")
         }
         if let failure {
             let error = failure as NSError
             let underlying = (error.userInfo[NSUnderlyingErrorKey] as? NSError).map { " (\($0.domain) \($0.code))" } ?? ""
-            Self.log.error("\(self.url.lastPathComponent, privacy: .public) failed at \(time, privacy: .public) s: \(error.domain, privacy: .public) \(error.code, privacy: .public)\(underlying, privacy: .public) \(error.localizedDescription, privacy: .public)")
+            AppLog.shared.error(.recording, "\(self.url.lastPathComponent) failed at \(String(format: "%.3f", time)) s: \(error.domain) \(error.code)\(underlying) \(error.localizedDescription)")
             lock.withLock { failureHandler }?(failure)
         }
     }

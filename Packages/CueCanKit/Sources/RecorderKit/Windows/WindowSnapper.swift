@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
-import os
+import ProjectKit
 
 /// Moves and resizes other apps' windows to fill the capture area (docs/decisions.md, 21).
 ///
@@ -52,9 +52,11 @@ public final class WindowSnapper {
         case didNotMove
     }
     public private(set) var lastFailure: Failure?
-    /// Each snap's steps go to the `com.jelled.CueCan` subsystem, category `snapping`, with what the other
-    /// app answered, so a window that didn't fill the area can be explained from Console or Xcode's console.
-    nonisolated static let log = Logger(subsystem: "com.jelled.CueCan", category: "snapping")
+    /// Each snap's steps go to the shared log, category `snapping`, with what the other app answered, so a
+    /// window that didn't fill the area can be explained from a diagnostics report, Console or Xcode.
+    nonisolated static func log(_ line: String) {
+        AppLog.shared.notice(.snapping, line)
+    }
 
     public init() {}
 
@@ -122,7 +124,7 @@ public final class WindowSnapper {
         guard let handle = await access.resolve(window, reference: Self.accessibilityFrame(from: current)) else {
             if isCurrent(request) {
                 lastFailure = .notFound
-                Self.log.notice("Snapping \(window.appName, privacy: .public): its window wasn't found, or the app didn't answer in time")
+                Self.log("Snapping \(window.appName): its window wasn't found, or the app didn't answer in time")
             }
             return nil
         }
@@ -197,7 +199,7 @@ public final class WindowSnapper {
         if await access.isFullScreen(handle) {
             if isCurrent(request) {
                 lastFailure = .fullScreen
-                Self.log.notice("Snapping \(name, privacy: .public): the window says it's full screen")
+                Self.log("Snapping \(name): the window says it's full screen")
             }
             return nil
         }
@@ -215,7 +217,7 @@ public final class WindowSnapper {
                 guard let ax = await access.frame(handle) else { return nil }
                 return CGRect(x: ax.minX, y: mainHeight - ax.maxY, width: ax.width, height: ax.height)
             }, log: { line in
-                Self.log.notice("Snapping \(name, privacy: .public): \(line, privacy: .public)")
+                Self.log("Snapping \(name): \(line)")
             })
         }
         pending = (request, work)

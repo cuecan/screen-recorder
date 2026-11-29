@@ -70,6 +70,7 @@ final class SpeechModelsModel {
         do {
             return SpeechModelsMessage.result(in: try await run(arguments, line))
         } catch {
+            AppLog.shared.error(.models, "the helper couldn't answer about the speech models: \(error.localizedDescription)")
             return .failed(error.localizedDescription)
         }
     }

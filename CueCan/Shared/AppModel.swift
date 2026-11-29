@@ -45,6 +45,7 @@ final class AppModel {
     /// Says the beta has ended, if it has, and offers the update. True when it stood in the way.
     func stopsForEndedBeta() -> Bool {
         guard let betaExpiry, betaExpiry.hasEnded(at: .now) else { return false }
+        AppLog.shared.notice(.app, "recording held back: this beta build has expired")
         let alert = NSAlert()
         alert.messageText = "This beta version has expired"
         alert.informativeText = "Update to keep recording."
@@ -136,6 +137,7 @@ final class AppModel {
             openProject = copy.url
         } catch {
             duplicateProblem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            AppLog.shared.warning(.app, "couldn't duplicate a project: \(error.localizedDescription)")
         }
     }
 

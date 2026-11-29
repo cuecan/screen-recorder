@@ -26,6 +26,7 @@ enum CuecanCommand {
           cuecan process <project>                 Transcribe, clean and read the screen of every source that needs it.
           cuecan models [download]                 Say whether the speech models are on this Mac, or download them.
                          [--no-screen-text]        Don't read the text on screen (the app's Save screen text setting).
+          cuecan diagnose [project]                Print a diagnostic report and recent log lines for a bug report.
 
         Set it up for Claude Code:
           claude mcp add cuecan-mac -- /Applications/CueCan.app/Contents/Helpers/cuecan mcp
@@ -99,6 +100,16 @@ enum CuecanCommand {
                 print("Transcribed \(report.transcribed.count), spelled \(report.spelled.count), cleaned \(report.cleaned.count), read \(report.screensRead.count) \(report.screensRead.count == 1 ? "screen" : "screens").")
                 for (source, reason) in report.failures.sorted(by: { $0.key < $1.key }) { print("\(source): \(reason)") }
                 return report.failures.isEmpty ? 0 : 1
+            case "diagnose":
+                var args: [String: Value]
+                if let first = rest.first, !first.hasPrefix("-"), !first.hasPrefix("{") {
+                    args = try parse(Array(rest.dropFirst()))
+                    args["project"] = .string(first)
+                } else {
+                    args = try parse(rest)
+                }
+                let output = try await GetDiagnosticsTool().run(ToolArguments(args), context: ToolContext(author: .commandLine("cuecan")))
+                print(output.text)
             case "help", "--help", "-h":
                 print(usage)
             default:

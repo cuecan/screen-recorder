@@ -1,5 +1,6 @@
 import Foundation
 import MCP
+import ProjectKit
 
 /// `cuecan mcp`: the stdio MCP server Claude Code and Claude Desktop talk to (docs/design.md, "The MCP server").
 enum MCPServer {
@@ -40,14 +41,18 @@ enum MCPServer {
     /// Runs one tool. A failure comes back as an error result Claude can read, not a protocol error.
     static func call(_ name: String, arguments: [String: Value], context: ToolContext) async -> CallTool.Result {
         guard let tool = ToolCatalog.tool(named: name) else {
+            context.log.warning(.agent, "tool \(name) isn't one of CueCan's")
             return CallTool.Result(content: [.text(text: ToolError.unknownTool(name).localizedDescription, annotations: nil, _meta: nil)], isError: true)
         }
         do {
             let output = try await tool.run(ToolArguments(arguments), context: context)
             var content: [Tool.Content] = [.text(text: output.text, annotations: nil, _meta: nil)]
             content += output.images.map { .image(data: $0.data.base64EncodedString(), mimeType: $0.mimeType, annotations: nil, _meta: nil) }
+            // Reads are frequent and change nothing, so only a change is worth a line.
+            if !tool.readOnly { context.log.info(.agent, "tool \(name) done") }
             return CallTool.Result(content: content)
         } catch {
+            context.log.warning(.agent, "tool \(name) failed: \(error.localizedDescription)")
             return CallTool.Result(content: [.text(text: error.localizedDescription, annotations: nil, _meta: nil)], isError: true)
         }
     }

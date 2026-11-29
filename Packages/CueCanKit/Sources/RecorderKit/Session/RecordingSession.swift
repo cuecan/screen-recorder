@@ -120,7 +120,10 @@ public final class RecordingSession: @unchecked Sendable {
             state = .failed(failure)
             return (failure, failureHandler)
         }
-        if let (failure, handler) = report { handler?(failure) }
+        if let (failure, handler) = report {
+            AppLog.shared.error(.recording, "track \(failure.kind.rawValue) failed at \(String(format: "%.2f", failure.at)) s: \(failure.reason)")
+            handler?(failure)
+        }
     }
 
     /// Whether the camera is being recorded and has sent no frame for `threshold` seconds of recording.
@@ -136,6 +139,11 @@ public final class RecordingSession: @unchecked Sendable {
         state = .recording
         recordingActivity = ProcessInfo.processInfo.beginActivity(
             options: [.idleDisplaySleepDisabled, .idleSystemSleepDisabled], reason: "Recording video in CueCan")
+        let trackKinds = encodedTracks.map(\.kind.rawValue) + (micWriter != nil ? [SourceTrack.Kind.microphone.rawValue] : [])
+        let started = "session started: tracks=[\(trackKinds.joined(separator: ","))], lipSync=\(Int((lipSync * 1000).rounded())) ms"
+        // Declared first so it runs last, after the lock is released: writing the log is file work, and
+        // the start shouldn't wait on it.
+        defer { AppLog.shared.info(.recording, started) }
         defer { lock.unlock() }
         let clock = clock
         clock.start()
@@ -299,6 +307,12 @@ public final class RecordingSession: @unchecked Sendable {
         recorded.lostTracks = recovered.lost.map(\.kind)
         recorded.outOfOrderBuffers = encodedTracks
             .reduce(into: [:]) { counts, pair in if pair.writer.outOfOrder > 0 { counts[pair.kind] = pair.writer.outOfOrder } }
+        let savedKinds = placed.tracks.map(\.kind.rawValue).joined(separator: ",")
+        let lostKinds = recorded.lostTracks.map(\.rawValue).joined(separator: ",")
+        let lostNote = lostKinds.isEmpty ? "" : ", lost=[\(lostKinds)]"
+        let bufferNote = [RecordingLog.counts("dropped", dropped), RecordingLog.counts("outOfOrder", recorded.outOfOrderBuffers)]
+            .compactMap { $0 }.map { ", \($0)" }.joined()
+        AppLog.shared.info(.recording, "session saved: tracks=[\(savedKinds)]\(lostNote)\(bufferNote), cut=\(placed.isCut), elapsed=\(String(format: "%.2f", stopTime)) s, lipSync=\(Int((placed.lipSync * 1000).rounded())) ms")
         return recorded
     }
 }

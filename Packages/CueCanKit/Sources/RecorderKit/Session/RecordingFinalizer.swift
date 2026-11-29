@@ -43,6 +43,7 @@ enum RecordingFinalizer {
                 guard media.duration.isFinite, media.duration > 0 else { throw RecorderError.nothingRecorded }
                 tracks.append(MediaTrack(kind: kind, url: url, first: first, media: media))
             } catch {
+                AppLog.shared.warning(.recording, "lost track \(kind.rawValue) (\(url.lastPathComponent)): \(error.localizedDescription)")
                 lost.append(Failure(kind: kind, url: url, message: error.localizedDescription))
             }
         }
@@ -79,7 +80,7 @@ enum RecordingFinalizer {
         } catch let error as TrackTrimPublication.RestorationFailure {
             throw error
         } catch {
-            NSLog("CueCan: the take's files couldn't be cut to one length: %@", error.localizedDescription)
+            AppLog.shared.warning(.recording, "take files couldn't be cut to one length: \(error.localizedDescription)")
             return asRecorded
         }
         // A track with nothing inside the take (system audio that came and went outside it) isn't part of it.

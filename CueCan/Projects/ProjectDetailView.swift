@@ -36,6 +36,7 @@ struct ProjectDetailView: View {
                 state = .opened(opened)
             } catch {
                 guard !Task.isCancelled else { return }
+                AppLog.shared.error(.editor, "couldn't open project: \(error.localizedDescription)")
                 state = .failed(error.localizedDescription)
             }
         }

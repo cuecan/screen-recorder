@@ -1,7 +1,6 @@
 import ApplicationServices
 import CoreGraphics
 import Foundation
-import os
 
 /// Accessibility messaging is serialized away from the UI. A slow app cannot freeze the setup panel.
 actor WindowAccessWorker {
@@ -74,7 +73,7 @@ actor WindowAccessWorker {
         if let value = AXValueCreate(.cgPoint, &position) {
             let answer = AXUIElementSetAttributeValue(handle.element, kAXPositionAttribute as CFString, value)
             if answer != .success {
-                WindowSnapper.log.notice("Moving to \(Int(position.x)),\(Int(position.y)) was answered with \(Self.name(of: answer), privacy: .public)")
+                WindowSnapper.log("Moving to \(Int(position.x)),\(Int(position.y)) was answered with \(Self.name(of: answer))")
             }
         }
     }
@@ -85,7 +84,7 @@ actor WindowAccessWorker {
         if let value = AXValueCreate(.cgSize, &size) {
             let answer = AXUIElementSetAttributeValue(handle.element, kAXSizeAttribute as CFString, value)
             if answer != .success {
-                WindowSnapper.log.notice("Resizing to \(Int(size.width))×\(Int(size.height)) was answered with \(Self.name(of: answer), privacy: .public)")
+                WindowSnapper.log("Resizing to \(Int(size.width))×\(Int(size.height)) was answered with \(Self.name(of: answer))")
             }
         }
     }

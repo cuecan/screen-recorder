@@ -30,6 +30,7 @@ enum ToolCatalog {
         RenderTool(),
         ExportTimelineTool(),
         UndoTool(),
+        GetDiagnosticsTool(),
     ]
 
     static func tool(named name: String) -> (any EditorTool)? {

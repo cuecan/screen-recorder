@@ -124,6 +124,7 @@ struct ProjectsView: View {
                 projects.removeAll { $0.url == url }
                 thumbnails.forget(url)
             } catch {
+                AppLog.shared.warning(.app, "couldn't move a project to the Trash: \(error.localizedDescription)")
                 trashProblem = error.localizedDescription
             }
             await reload()

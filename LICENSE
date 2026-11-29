@@ -9,45 +9,54 @@ It is not open-source software.
 1. Permitted Use of Source Code
 You are granted a non-exclusive, non-transferable, revocable license to:
   (a) download, view, inspect, and audit the source code;
-  (b) modify and compile the source code solely for your own personal,
-      non-commercial use, evaluation, or educational purposes; and
+  (b) modify and compile the source code for your own use as a solo
+      individual (including your own personal or creator projects, even if
+      monetized); and
   (c) submit bug reports or feedback to this repository.
 
-2. Restrictions
-Except as expressly permitted in Section 1 or by a separate commercial
-license from Jelled Media, LLC, you may not:
+2. Companies and Organizations
+Any company, business, or organization with more than one person — and any
+use of the Software on behalf of one — requires a paid license from Jelled
+Media, LLC for each user or machine at 1.0, whether using an official build
+or compiling from this source code, except during the beta period under
+Section 4.
+
+3. Restrictions
+Except as expressly permitted in Section 1 or by a separate license from
+Jelled Media, LLC, you may not:
   (a) distribute, publish, sell, sublicense, rent, lease, or otherwise make
       available compiled binaries, installers, packages, or modified versions
       of the Software to any third party, whether free of charge or for a fee;
-  (b) use the Software, or any build compiled from this source code, for
-      commercial purposes without a valid paid license (except during an
-      official beta period using an official beta build distributed by
-      Jelled Media, LLC); or
+  (b) bypass, disable, or strip licensing checks from official builds for
+      redistribution or unlicensed company use; or
   (c) remove or alter any copyright, trademark, or license notices in the
       Software.
 
-3. Official Builds and Licenses
-Official signed, notarized builds and commercial licenses are distributed
-exclusively by Jelled Media, LLC at https://cuecan.com. Official beta builds
-may include time limits and are provided for evaluation during the beta
-period.
+4. Official Builds and Beta Period
+Official signed, notarized builds and paid licenses (individual and
+company/team) are distributed exclusively by Jelled Media, LLC at
+https://cuecan.com.
 
-4. Trademarks
+During the beta period, official beta builds distributed by Jelled Media, LLC
+are free to use for both individuals and organizations, subject to each
+build's time limit.
+
+5. Trademarks
 This license does not grant any rights to use the "CueCan" name, logos, or
 app icon. Any permitted personal build that you modify should not imply it
 is an official release from Jelled Media, LLC.
 
-5. Third-Party Software
+6. Third-Party Software
 The Software builds on third-party libraries and models listed in
 THIRD-PARTY-NOTICES.md. Those components remain governed by their respective
 licenses.
 
-6. Disclaimer of Warranty
+7. Disclaimer of Warranty
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
 
-7. Limitation of Liability
+8. Limitation of Liability
 IN NO EVENT SHALL JELLED MEDIA, LLC OR ITS CONTRIBUTORS BE LIABLE FOR ANY
 CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT,
 OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR

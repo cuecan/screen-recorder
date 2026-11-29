@@ -33,7 +33,11 @@ final class EditorModel {
     /// The shown shape's place in the preview composition, and the composition's size.
     private(set) var panels: [(output: OutputShape, rect: CGRect)] = []
     private(set) var renderSize = CGSize(width: 1920, height: 1080)
-    var problem: String?
+    /// What the editor shows when something didn't work. Logged as it appears: it's what a person will
+    /// describe in a report.
+    var problem: String? {
+        didSet { if let problem, problem != oldValue { AppLog.shared.warning(.editor, "shown: \(problem)") } }
+    }
     /// What a broad pass did, shown over the preview until the next change or Dismiss.
     var notice: String?
     /// Where the editor's own preferences are kept: the app's, but for tests.
@@ -399,6 +403,7 @@ final class EditorModel {
     }
 
     private func failPreview(_ error: any Error, request: UUID) {
+        AppLog.shared.error(.editor, "preview failed: \(error.localizedDescription)")
         loudnessTask?.cancel()
         if previewLoudness.isEnabled {
             let id = previewLoudness.begin()

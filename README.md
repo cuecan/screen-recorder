@@ -5,13 +5,15 @@
 <h1 align="center">CueCan for Mac</h1>
 
 <p align="center">
-  A native screen recorder and editor for macOS.
+  A native Mac screen recorder and transcript editor for Apple silicon.
 </p>
 
 <p align="center">
   <a href="https://cuecan.com"><b>Download</b></a>
   ·
   <a href="https://github.com/cuecan/screen-recorder/releases">Releases</a>
+  ·
+  <a href="https://github.com/cuecan/screen-recorder/discussions">Discussions</a>
 </p>
 
 <p align="center">
@@ -24,31 +26,32 @@
   <img src="docs/images/editor.jpg" width="900" alt="The CueCan editor: a take with the screen and a camera card, its transcript, and the timeline">
 </p>
 
-## Record
+CueCan records your screen and camera, transcribes and cleans up your audio locally on your Mac, and gives you a fast editor built for talking-head videos and screencasts. Everything stays on your machine.
 
-- Record your screen with your camera, or the camera alone.
-- Choose 16:9, 9:16 or both before you record. CueCan captures the part of the screen that fits, and snaps windows into it.
-- The screen, the camera, the microphone and the Mac's own sound are each saved as a separate file.
-- Measure the delay between your camera and your microphone once, and every take is lined up.
+## Recording
 
-## Edit
+- Record your screen and camera together, or just your camera.
+- Pick 16:9, 9:16, or both before you hit record. CueCan frames the right capture region on your display and snaps windows into it when you drag them over.
+- Screen, camera, microphone, and system audio are recorded as separate files so nothing gets baked together.
+- Calibrate your camera-to-mic lip sync once, and every recording lines up automatically.
 
-After a take, CueCan cleans up your voice and transcribes it, timing every word.
+## Editing
 
-- Cut words and pauses in the transcript, and fix a word it misheard.
-- Trim, split and speed up clips on the timeline, or hold the screen on one frame while you keep talking.
-- Lay out each clip: side by side, the camera as a card over the screen, the camera alone or the screen alone.
-- Move, resize and reshape the card, and zoom the camera.
-- Set the background, the space around the screen and the corners for the whole video.
-- Choose how much to clean up the microphone and how the voice sounds.
-- Add captions to the video.
-- Undo any change. The recordings themselves are never altered.
+When a recording finishes, CueCan cleans up your mic audio and runs local speech-to-text with word-level timing.
+
+- Delete mistakes and long pauses right from the transcript, or fix misheard words.
+- Trim, split, and speed up clips on the timeline, or freeze the screen on a single frame while you keep talking.
+- Switch layouts per clip: side by side, camera card over the screen, full camera, or full screen.
+- Resize, move, and reshape the camera card, or zoom and pan the camera and screen.
+- Adjust the background, padding, and corner radius across the video.
+- Dial in voice cleanup and EQ presets, and turn on captions where you want them.
+- Non-destructive edits with full undo. Your original recordings are never modified.
 
 <table>
   <tr>
-    <td valign="top" width="33%"><img src="docs/images/layout.jpg" alt="The Video inspector: a clip's layout and its camera card"><br><sub>The layout of a clip, and its camera card.</sub></td>
-    <td valign="top" width="33%"><img src="docs/images/transcript.jpg" alt="The transcript, with cut words struck through and silences marked"><br><sub>The transcript, with cut words and pauses struck out.</sub></td>
-    <td valign="top" width="33%"><img src="docs/images/audio.jpg" alt="The Audio inspector: Cleanup and Voice, each with an amount"><br><sub>Cleanup and Voice, each with an amount.</sub></td>
+    <td valign="top" width="33%"><img src="docs/images/layout.jpg" alt="The Video inspector: a clip's layout and its camera card"><br><sub>Clip layout and camera card controls.</sub></td>
+    <td valign="top" width="33%"><img src="docs/images/transcript.jpg" alt="The transcript, with cut words struck through and silences marked"><br><sub>Transcript editing with cut words and silences marked.</sub></td>
+    <td valign="top" width="33%"><img src="docs/images/audio.jpg" alt="The Audio inspector: Cleanup and Voice, each with an amount"><br><sub>Voice cleanup and audio presets.</sub></td>
   </tr>
 </table>
 
@@ -56,40 +59,45 @@ After a take, CueCan cleans up your voice and transcribes it, timing every word.
   <img src="docs/images/timeline.jpg" alt="The timeline: clips over the voice's waveform, with the words under it">
 </p>
 
-## Export
+## Exporting
 
-- A finished video as MP4, at 1080p or 4K, with the sound levelled for YouTube.
-- The 16:9 video and the 9:16 Short, both from one take.
-- Captions as SRT, and the transcript as text.
-- A timeline for Final Cut Pro or DaVinci Resolve, to finish the edit there.
+- Export 1080p or 4K MP4 video with audio leveled for YouTube.
+- Render both a 16:9 video and a 9:16 Short from the same take.
+- Export SRT captions and a plain-text transcript.
+- Hand off an FCPXML timeline to Final Cut Pro or DaVinci Resolve if you want to finish the edit there.
 
-## Edit with an agent
+## Optional MCP server
 
-CueCan has a local [MCP](https://modelcontextprotocol.io) server, so an agent such as Claude can edit the take you have open. You can ask it, for example, to "keep the last take of each line and cut the pauses." The server is optional, and the app does everything above without it.
+CueCan bundles a local [MCP](https://modelcontextprotocol.io) server so an AI coding agent like Claude can inspect and edit the take you have open (for example, asking it to keep the last take of each line and trim out pauses). You don't need an agent to use CueCan; the app does everything on its own.
 
 ```sh
 claude mcp add cuecan-mac -- /Applications/CueCan.app/Contents/Helpers/cuecan mcp
 ```
 
-## Build
+## Building from source
 
 ```sh
 git clone https://github.com/cuecan/screen-recorder.git
 cd screen-recorder
-open CueCan.xcodeproj        # Xcode 27; set your own signing team, then Run
+open CueCan.xcodeproj        # Xcode 27; select your own signing team, then Run
 ```
+
+To run the package tests:
 
 ```sh
 cd Packages/CueCanKit && swift test
 ```
 
-Most of the code is the Swift package in `Packages/CueCanKit`, and the Xcode project is the SwiftUI app around it. [`docs/architecture.md`](docs/architecture.md) has the modules, and `AGENTS.md` tells a coding agent how the repository works.
+Most of the logic lives in the Swift package at `Packages/CueCanKit`, with a thin SwiftUI app in `CueCan/`. See [`docs/architecture.md`](docs/architecture.md) for how the modules fit together, and [`AGENTS.md`](AGENTS.md) for repository conventions.
 
 ## License
 
-[Source-available](LICENSE). The source code is public so you (or your agent) can inspect every line and verify that your recordings and data stay on your Mac.
+CueCan is [source-available](LICENSE). The code is public so you (or your agent) can inspect it and verify that your recordings and data never leave your Mac.
 
-- **Official builds** are free during the beta (each beta build records for 30 days, and updates are free). At 1.0, official signed and notarized builds will be a one-time purchase — no subscription.
-- **Building from source** is permitted for personal, non-commercial use and evaluation. Redistributing compiled binaries is not permitted.
-- What CueCan builds on is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-- The CueCan name and icon aren't covered by this license.
+Official signed and notarized beta builds are free for everyone, including companies. Each beta build records for 30 days, and updates are free.
+
+At 1.0, official builds will be a one-time purchase with no subscription. Buying the binary skips the Xcode build setup, includes automatic updates, and directly supports ongoing development.
+
+If you're a solo individual, you're welcome to compile the source yourself and use it however you like, even on monetized channels. Companies and organizations (more than one person) need a paid license per seat at 1.0 even if compiling from source. Redistributing compiled binaries isn't allowed.
+
+Third-party libraries and speech models are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The CueCan name and app icon aren't covered by this license.

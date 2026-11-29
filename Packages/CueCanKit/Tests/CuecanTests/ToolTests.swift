@@ -528,4 +528,30 @@ private extension CallTool.Result {
         }
         #expect(Set(ToolCatalog.all.map(\.name)).count == ToolCatalog.all.count)
     }
+
+    @Test func getDiagnosticsReportsSystemProjectAndLogs() async throws {
+        let workspace = try Workspace()
+        let logDir = FileManager.default.temporaryDirectory.appending(path: "cuecan-diag-logs-\(UUID())", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: logDir) }
+        let log = AppLog(directory: logDir, processName: "app", mirrorsToOSLog: false)
+        log.error(.recording, "camera stalled at 4.20 s")
+        let context = ToolContext(library: workspace.library, author: .agent("Test"), log: log)
+
+        let markdown = await MCPServer.call("get_diagnostics", arguments: ["project": .string(workspace.folder.url.path(percentEncoded: false))], context: context)
+        #expect(markdown.isError != true)
+        #expect(markdown.text.contains("## CueCan Diagnostics"))
+        #expect(markdown.text.contains("camera stalled at 4.20 s"))
+        #expect(!markdown.text.contains("Tools test"))
+
+        let jsonResult = await MCPServer.call("get_diagnostics", arguments: ["format": "json", "log_lines": 5], context: context)
+        #expect(jsonResult.isError != true)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(DiagnosticsReport.self, from: Data(jsonResult.text.utf8))
+        #expect(decoded.project == nil)
+        #expect(decoded.recentLogs.count == 1)
+
+        let invalid = await MCPServer.call("get_diagnostics", arguments: ["log_lines": 500], context: context)
+        #expect(invalid.isError == true)
+    }
 }

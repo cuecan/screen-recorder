@@ -99,14 +99,14 @@ jobs:
         if: ${{ !github.event.repository.private }}
         uses: actions/attest@v4
         with:
-          subject-path: build/release/CueCan-${{ env.VERSION }}.dmg
+          subject-path: build/release/CueCan.dmg
 
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
           ATTESTED: ${{ !github.event.repository.private }}
         run: |
-          dmg="build/release/CueCan-$VERSION.dmg"
+          dmg="build/release/CueCan.dmg"
           {
             cat "$RUNNER_TEMP/changes.md"
             echo
@@ -116,7 +116,7 @@ jobs:
               echo "Built from this tag by GitHub Actions. To check a download against that:"
               echo
               echo '```sh'
-              echo "gh attestation verify CueCan-$VERSION.dmg -R $GITHUB_REPOSITORY"
+              echo "gh attestation verify CueCan.dmg -R $GITHUB_REPOSITORY"
               echo '```'
             else
               echo "Built from this tag by GitHub Actions."

@@ -63,8 +63,12 @@ public final class SourceProcessor {
                 try await readScreen(source, in: folder, report: &report, progress: progress)
             } catch {
                 try Task.checkCancellation()
+                AppLog.shared.error(.processing, "source \(source.id) failed: \(error.localizedDescription)")
                 report.failures[source.id] = error.localizedDescription
             }
+        }
+        if !report.transcribed.isEmpty || !report.cleaned.isEmpty || !report.screensRead.isEmpty || !report.failures.isEmpty {
+            AppLog.shared.info(.processing, "processed project: transcribed=\(report.transcribed.count), spelled=\(report.spelled.count), cleaned=\(report.cleaned.count), screensRead=\(report.screensRead.count), failures=\(report.failures.count)")
         }
         return report
     }
@@ -131,6 +135,7 @@ public final class SourceProcessor {
             if error is CancellationError || Task.isCancelled { throw CancellationError() }
             // Once is enough to try in a pass: every later source would fail the same way.
             wordTimerFailed = true
+            AppLog.shared.warning(.processing, "words keep Parakeet's times: \(error.localizedDescription)")
             FileHandle.standardError.write(Data("cuecan: words keep Parakeet's times: \(error.localizedDescription)\n".utf8))
             return nil
         }

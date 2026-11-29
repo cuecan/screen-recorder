@@ -75,6 +75,11 @@ final class ExportCenter {
     private func runNext() {
         guard let attempt = queue.startNext(), let plan = resources[attempt.entry]?.plan else { return }
         publicationProblem = nil
+        let kindLabel: String = switch plan.kind {
+        case .finished: "finished"
+        case .handoff: "handoff"
+        }
+        AppLog.shared.info(.export, "export started: kind=\(kindLabel), items=\(plan.items.count)")
         task = Task {
             let staging = plan.destination.appending(path: ".cuecan-export-\(UUID())", directoryHint: .isDirectory)
             var outcome = ExportJob.Outcome.success
@@ -102,6 +107,7 @@ final class ExportCenter {
                                 self.queue.stop(attempt.entry)
                                 self.task?.cancel()
                             } catch {
+                                AppLog.shared.error(.export, "couldn't put the exported files in place: \(error.localizedDescription)")
                                 self.publicationProblem = error.localizedDescription
                                 self.queue.stop(attempt.entry)
                                 self.task?.cancel()
@@ -121,6 +127,14 @@ final class ExportCenter {
                 catch { warnings.append("Couldn't remove temporary export files in \(staging.path(percentEncoded: false)): \(error.localizedDescription)") }
             }
             if let warning = releaseAudio(for: attempt.entry) { warnings.append(warning) }
+            switch outcome {
+            case .success:
+                AppLog.shared.info(.export, "export finished: kind=\(kindLabel), warnings=\(warnings.count)")
+            case .cancelled:
+                AppLog.shared.info(.export, "export cancelled: kind=\(kindLabel)")
+            case .failed(let message):
+                AppLog.shared.error(.export, "export failed (\(kindLabel)): \(message)")
+            }
             queue.finish(outcome, for: attempt, warnings: warnings)
             task = nil
             runNext()

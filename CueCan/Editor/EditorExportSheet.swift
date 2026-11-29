@@ -69,7 +69,10 @@ struct EditorExportSheet: View {
             do {
                 let folder = model.folder
                 inputs = try await Task.detached { try RenderInputs.load(folder) }.value
-            } catch { problem = error.localizedDescription }
+            } catch {
+                AppLog.shared.error(.export, "couldn't read the project for export: \(error.localizedDescription)")
+                problem = error.localizedDescription
+            }
         }
         .onDisappear { preparation?.cancel() }
     }
@@ -209,6 +212,7 @@ struct EditorExportSheet: View {
             } catch is CancellationError {
                 starting = false
             } catch {
+                AppLog.shared.error(.export, "export couldn't start: \(error.localizedDescription)")
                 problem = error.localizedDescription
                 starting = false
             }

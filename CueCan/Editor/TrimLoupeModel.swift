@@ -136,6 +136,7 @@ final class TrimLoupeModel {
                 } catch {
                     if Task.isCancelled { break }
                     if token == generation, target == request.key {
+                        AppLog.shared.warning(.editor, "trim preview failed: \(error.localizedDescription)")
                         state = .failed(plan, previous: pictures, problem: error.localizedDescription)
                         if briefly { dismiss(after: .milliseconds(1500)) }
                     }

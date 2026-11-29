@@ -1,4 +1,5 @@
 import Foundation
+import ProjectKit
 
 /// A calibration's visible state and the identity allowed to update it. Cancelling or retrying invalidates
 /// every result from the previous run, including a permission reply that arrives after Cancel.
@@ -40,11 +41,14 @@ public struct SyncCalibrationProgress: Equatable, Sendable {
 
     public mutating func complete(_ measurement: SyncMeasurement, for id: UUID) {
         guard contains(id) else { return }
+        let offset = measurement.offset.map { "\(Int(($0 * 1000).rounded())) ms" } ?? "none"
+        AppLog.shared.info(.recording, "lip sync measured: offset=\(offset), readings=\(measurement.readings.count), flashes=\(measurement.flashes), beeps=\(measurement.beeps)")
         state = .measured(measurement)
     }
 
     public mutating func fail(_ message: String, for id: UUID) {
         guard contains(id) else { return }
+        AppLog.shared.warning(.recording, "lip sync measurement failed: \(message)")
         state = .failed(message)
     }
 

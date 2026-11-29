@@ -1,5 +1,8 @@
+import AppKit
+import ProjectKit
 import RecorderKit
 import SwiftUI
+import UpdateKit
 
 /// A menu bar app (`LSUIElement`) that gets a Dock icon only while the projects window is open
 /// (docs/decisions.md, 29). The menu bar item is an `NSStatusItem` (``StatusItemController``), so its
@@ -21,6 +24,7 @@ struct CueCanApp: App {
         .defaultLaunchBehavior(AppModel.launchScreen == .projects ? .presented : .suppressed)
         .commands {
             EditorCommands()
+            HelpCommands(app: delegate.app)
             CommandGroup(after: .newItem) {
                 let command = RecordingCommand.newRecording
                 Button(command.title) { command.perform(in: delegate.app) }
@@ -66,6 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeys: GlobalHotKeys?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        logLaunch()
+        app.updater.onEvent = { line, isFailure in
+            if isFailure { AppLog.shared.warning(.updates, line) } else { AppLog.shared.info(.updates, line) }
+        }
         statusItem = StatusItemController(app: app)
         hotKeys = GlobalHotKeys(app: app)
         // A turn later, once the menu bar item and its window actions are in place. Not while the app is
@@ -74,6 +82,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if AppModel.launchScreen == .recordingSetup, !Self.isHostingTests {
             Task { @MainActor [app] in app.recorder.openSetup() }
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        AppLog.shared.quit()
+    }
+
+    /// One line per run: the version, the system, and what access macOS reports, which is the first thing
+    /// to know about a recording that didn't work. Before it, whether the last run ever quit.
+    private func logLaunch() {
+        let log = AppLog.shared
+        if AppLog.lastRunEndedUnexpectedly(in: log.recentLines(limit: 5000)) {
+            log.warning(.app, "the last run ended without quitting")
+        }
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "unknown"
+        let build = info?["CFBundleVersion"] as? String ?? "unknown"
+        let access = AccessKind.allCases.map { "\($0.rawValue)=\(SystemAccess.status(of: $0))" }.joined(separator: ", ")
+        log.launched("CueCan \(version) (\(build)), macOS \(ProcessInfo.processInfo.operatingSystemVersionString), \(access), displays=\(NSScreen.screens.count)")
     }
 
     /// Xcode sets this in an app it launches to run a test bundle inside.

@@ -75,7 +75,8 @@ xcodebuild -project "$root/CueCan.xcodeproj" -scheme CueCan -configuration Relea
 
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
 build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")"
-dmg="$out/CueCan-$version.dmg"
+# One name for every version, so a link to the latest release's download never changes.
+dmg="$out/CueCan.dmg"
 
 say "Signing Sparkle's helpers"
 # Xcode signs Sparkle.framework but not the tools inside it, which arrive signed by Sparkle's own build.
