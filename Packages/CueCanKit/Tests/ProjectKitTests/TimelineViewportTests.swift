@@ -15,6 +15,34 @@ struct TimelineViewportTests {
         #expect(abs((10 + 43.9 * 200 - offset) - 400) < 0.001)
     }
 
+    @Test func zoomAroundAPointKeepsItsTimeUnderThePoint() {
+        let viewport = TimelineViewport(offset: 400, width: 800)
+        let time = (400 + 250 - TimelineLane.leading) / 100
+        let offset = viewport.offsetAfterZoom(from: 100, to: 200, anchor: 250, duration: 120)
+        #expect(abs((TimelineLane.leading + time * 200 - offset) - 250) < 0.001)
+    }
+
+    @Test func zoomingOutAroundAPointNeverScrollsPastTheStart() {
+        let viewport = TimelineViewport(offset: 400, width: 800)
+        #expect(viewport.offsetAfterZoom(from: 100, to: 1, anchor: 700, duration: 120) == 0)
+    }
+
+    @Test func zoomWithThePointerInTheLeadingMarginMovesNothing() {
+        let viewport = TimelineViewport(offset: 0, width: 800)
+        #expect(viewport.offsetAfterZoom(from: 100, to: 100, anchor: 4, duration: 120) == 0)
+        #expect(viewport.offsetAfterZoom(from: 100, to: 200, anchor: 4, duration: 120) == 0)
+    }
+
+    @Test func scrollingZoomsByTheSameShareAndStaysInRange() {
+        #expect(TimelineZoom.scrolled(40, by: 0) == 40)
+        #expect(TimelineZoom.scrolled(40, by: 10) > 40)
+        #expect(TimelineZoom.scrolled(40, by: -10) < 40)
+        #expect(abs(TimelineZoom.scrolled(TimelineZoom.scrolled(40, by: 25), by: -25) - 40) < 0.0001)
+        #expect(TimelineZoom.scrolled(40, by: 100_000) == TimelineZoom.range.upperBound)
+        #expect(TimelineZoom.scrolled(40, by: -100_000) == TimelineZoom.range.lowerBound)
+        #expect(TimelineZoom.scrolled(100_000, by: 0) == TimelineZoom.range.upperBound)
+    }
+
     @Test func revealingAnOffscreenEditKeepsContextAndVisibleTimesStayPut() {
         let viewport = TimelineViewport(offset: 400, width: 800)
         #expect(viewport.offsetRevealing(7, duration: 120, zoom: 100) == 400)

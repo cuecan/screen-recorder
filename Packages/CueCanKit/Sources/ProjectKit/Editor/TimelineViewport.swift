@@ -31,12 +31,23 @@ public struct TimelineViewport: Equatable, Sendable {
     /// Keeps the playhead at its current screen position when visible. When the user has scrolled away
     /// from it, zoom around the middle of what they are looking at instead of taking them elsewhere.
     public func offsetAfterZoom(from oldZoom: Double, to newZoom: Double, playhead: TimeInterval, duration: TimeInterval) -> Double {
+        let playheadX = TimelineLane.leading + playhead * TimelineZoom.clamped(oldZoom)
+        let anchorX = playhead.isFinite && offset <= playheadX && playheadX <= offset + width ? playheadX : offset + width / 2
+        return offsetAfterZoom(from: oldZoom, to: newZoom, anchor: anchorX - offset, duration: duration)
+    }
+
+    /// Keeps the time under a point in the viewport, such as the pointer's, where it is on screen: a zoom
+    /// with the scroll wheel zooms around what the pointer is on.
+    ///
+    /// - Parameter anchor: The point's distance from the viewport's leading edge.
+    public func offsetAfterZoom(from oldZoom: Double, to newZoom: Double, anchor: Double, duration: TimeInterval) -> Double {
         let oldZoom = TimelineZoom.clamped(oldZoom)
         let newZoom = TimelineZoom.clamped(newZoom)
-        let playheadX = TimelineLane.leading + playhead * oldZoom
-        let anchorX = playhead.isFinite && offset <= playheadX && playheadX <= offset + width ? playheadX : offset + width / 2
-        let anchorTime = max(0, (anchorX - TimelineLane.leading) / oldZoom)
-        return clampedOffset(TimelineLane.leading + anchorTime * newZoom - (anchorX - offset), duration: duration, zoom: newZoom)
+        let anchor = anchor.isFinite ? min(max(0, anchor), width) : width / 2
+        // In the margin before the edit starts, nothing before the point changes size, so nothing moves.
+        guard offset + anchor > TimelineLane.leading else { return clampedOffset(offset, duration: duration, zoom: newZoom) }
+        let anchorTime = (offset + anchor - TimelineLane.leading) / oldZoom
+        return clampedOffset(TimelineLane.leading + anchorTime * newZoom - anchor, duration: duration, zoom: newZoom)
     }
 
     /// Reveals an explicitly navigated-to time with some context on either side. Times already visible

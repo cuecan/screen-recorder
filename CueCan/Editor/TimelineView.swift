@@ -21,6 +21,7 @@ struct TimelineView: View {
     @State private var hover: CGPoint?
     @State private var viewport = TimelineViewport(width: 800)
     @State private var position = ScrollPosition(x: 0)
+    @State private var scroll = TimelineScrollState()
     @State private var dragOrigin: CGPoint?
     @State private var trimLoupe = TrimLoupeModel()
 
@@ -43,12 +44,13 @@ struct TimelineView: View {
                 }
                 .scrollPosition($position)
                 .scrollIndicators(.visible)
+                .background(ScrollZoomCatcher(zoom: scrollZoom, pan: scrollPan, magnify: pinchZoom))
                 .onScrollGeometryChange(for: TimelineViewport.self) { geometry in
                     TimelineViewport(offset: geometry.contentOffset.x, width: geometry.containerSize.width)
                 } action: { _, visible in viewport = visible }
                 .onChange(of: model.fitRequest) { fit(width: geometry.size.width) }
                 .onChange(of: model.duration) { old, new in if old == 0, new > 0 { fit(width: geometry.size.width) } }
-                .modifier(TimelineNavigation(model: model, viewport: viewport, dragging: dragOrigin != nil, position: $position))
+                .modifier(TimelineNavigation(model: model, viewport: viewport, dragging: dragOrigin != nil, scroll: scroll, position: $position))
             }
         }
         .frame(height: Self.height)
@@ -109,6 +111,44 @@ struct TimelineView: View {
         guard model.duration > 0 else { return }
         model.zoom = TimelineZoom.fitted(duration: model.duration, viewport: width)
         position.scrollTo(x: 0)
+    }
+
+    // MARK: - The scroll wheel
+
+    /// Option or Control with the wheel: zooms around the pointer.
+    private func scrollZoom(by points: Double, at x: Double, time: TimeInterval) {
+        zoom(to: TimelineZoom.scrolled(model.zoom, by: points), at: x, time: time)
+    }
+
+    /// A pinch on the trackpad: zooms around the pointer.
+    private func pinchZoom(by magnification: Double, at x: Double, time: TimeInterval) {
+        zoom(to: TimelineZoom.magnified(model.zoom, by: magnification), at: x, time: time)
+    }
+
+    /// The offset is worked out here, from where the timeline was last asked to be, and applied when the
+    /// zoom changes (``TimelineNavigation``).
+    private func zoom(to new: Double, at x: Double, time: TimeInterval) {
+        guard model.duration > 0 else { return }
+        let old = model.zoom
+        guard new != old else { return }
+        let base = scroll.tracking.base(reported: viewport.offset, at: time)
+        let offset = TimelineViewport(offset: base, width: viewport.width)
+            .offsetAfterZoom(from: old, to: new, anchor: x, duration: model.duration)
+        scroll.tracking.request(offset, at: time)
+        scroll.plannedZoom = (new, offset)
+        scroll.suspendsFollowing = true
+        model.zoom = new
+    }
+
+    /// Command with the wheel, or a wheel that clicks on its own: moves the timeline sideways.
+    private func scrollPan(by points: Double, time: TimeInterval) {
+        guard model.duration > 0 else { return }
+        let base = scroll.tracking.base(reported: viewport.offset, at: time)
+        let offset = viewport.clampedOffset(base - points, duration: model.duration, zoom: model.zoom)
+        scroll.suspendsFollowing = true
+        guard offset != base else { return }
+        scroll.tracking.request(offset, at: time)
+        position.scrollTo(x: offset)
     }
 
     // MARK: - Geometry

@@ -7,30 +7,45 @@ struct TimelineNavigation: ViewModifier {
     let model: EditorModel
     let viewport: TimelineViewport
     let dragging: Bool
+    let scroll: TimelineScrollState
     @Binding var position: ScrollPosition
     @State private var followsPlayback = true
 
     func body(content: Content) -> some View {
         content
             .onChange(of: model.zoom) { old, new in
+                // A zoom with the wheel worked out its own offset, around the pointer.
+                if let planned = scroll.plannedZoom {
+                    scroll.plannedZoom = nil
+                    if planned.zoom == new { return position.scrollTo(x: planned.offset) }
+                }
+                scroll.tracking.forget()
                 move(to: viewport.offsetAfterZoom(from: old, to: new, playhead: model.currentTime, duration: model.duration))
             }
             .onChange(of: model.seekRequest) {
-                followsPlayback = true
+                follow()
                 reveal(playing: false)
             }
             .onChange(of: model.duration) {
                 move(to: viewport.clampedOffset(viewport.offset, duration: model.duration, zoom: model.zoom))
             }
             .onChange(of: model.isPlaying) { _, playing in
-                if playing { followsPlayback = true; reveal(playing: false) }
+                if playing { follow(); reveal(playing: false) }
             }
             .onChange(of: model.currentTime) {
-                if model.isPlaying, followsPlayback, !dragging { reveal(playing: true) }
+                if model.isPlaying, followsPlayback, !scroll.suspendsFollowing, !dragging { reveal(playing: true) }
             }
             .onScrollPhaseChange { _, phase in
-                if followsPlayback, phase == .tracking || phase == .interacting { followsPlayback = false }
+                guard phase == .tracking || phase == .interacting else { return }
+                scroll.tracking.forget()
+                if followsPlayback { followsPlayback = false }
             }
+    }
+
+    private func follow() {
+        followsPlayback = true
+        scroll.suspendsFollowing = false
+        scroll.tracking.forget()
     }
 
     private func reveal(playing: Bool) {
