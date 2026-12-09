@@ -6,8 +6,9 @@ import ProjectKit
 import SwiftUI
 
 /// The tool strip's audio group (docs/ui.md, E6; docs/ui/mockups/EditorAudioTools.html): Normalize, Noise
-/// reduction and Equalizer. Each is a switch, drawn like Snapping: the accent colour while on, faint while
-/// off. A click switches it; a right-click, or a click held, opens its settings under it.
+/// reduction and Equalizer. Each is a switch, drawn like Snapping: the accent colour on a tinted chip while
+/// on, faint and bare while off. A click switches it; a right-click, or a click held, opens its settings
+/// under it.
 struct AudioTools: View {
     let model: EditorModel
     let width: CGFloat
@@ -35,7 +36,7 @@ struct AudioTools: View {
                         hasProblem: failure != nil, width: width, height: height,
                         title: "Normalize",
                         help: failure.map { "Couldn’t normalize playback: \($0) Click to try again." }
-                            ?? "Normalize, \(model.normalizePreview ? "on" : "off")",
+                            ?? "Normalize, \(model.normalizePreview ? "on" : "off"): plays at the export’s loudness.",
                         toggle: {
                             if failure != nil { model.retryNormalizedPreview() } else { model.normalizePreview.toggle() }
                         }, openSettings: nil)
@@ -46,13 +47,24 @@ struct AudioTools: View {
         let hasMicrophone = !model.playedMics.isEmpty
         return AudioToolButton(icon: icon, isOn: isOn, isBusy: false, hasProblem: false, width: width, height: height,
                                title: audioSwitch.title,
-                               help: hasMicrophone ? "\(audioSwitch.title), \(isOn ? "on" : "off")" : "This edit has no microphone audio.",
+                               help: hasMicrophone ? "\(audioSwitch.title), \(isOn ? "on" : "off"): \(Self.purpose(of: audioSwitch)) Right-click for settings."
+                                                   : "This edit has no microphone audio.",
                                toggle: { model.toggle(audioSwitch, processing: app.processing) },
                                openSettings: { model.inspectorPopover = popover })
             .disabled(!hasMicrophone)
             .popover(isPresented: model.presentation(of: popover), arrowEdge: .bottom) {
                 AudioSwitchSettings(model: model, audioSwitch: audioSwitch, processing: app.processing)
             }
+    }
+}
+
+extension AudioTools {
+    /// What a switch does, for its hover text.
+    fileprivate static func purpose(of audioSwitch: AudioSwitch) -> String {
+        switch audioSwitch {
+        case .noiseReduction: "takes background noise out of the voice."
+        case .equalizer: "shapes the voice’s tone."
+        }
     }
 }
 
@@ -79,6 +91,7 @@ private struct AudioToolButton: View {
             }
         }
         .frame(width: width, height: height)
+        .background { SwitchChip(isOn: isOn && !hasProblem) }
         .contentShape(Rectangle())
         .foregroundStyle(hasProblem ? AnyShapeStyle(Color.orange) : isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
         .opacity(isEnabled ? 1 : 0.5)

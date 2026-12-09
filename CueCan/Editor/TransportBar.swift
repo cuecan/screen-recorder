@@ -46,12 +46,13 @@ struct ToolStrip: View {
     /// Snapping and the timeline's actions: neither is a tool, so they're a group of their own, with no chip.
     private var switches: some View {
         HStack(spacing: 2) {
-            // A switch, not one of the tools: its icon is the accent colour while on and faint while off, with no
-            // chip, so the chip always and only marks the tool.
+            // A switch, not one of the tools: while on, its icon is the accent colour on a tinted chip, so on
+            // and off differ by more than a hue. The light chip still only marks the tool.
             Button { model.snapping.toggle() } label: {
                 Image(systemName: "waveform.path.ecg")
                     .font(.system(size: 12, weight: .medium))
                     .frame(width: Self.width, height: Self.height)
+                    .background { SwitchChip(isOn: model.snapping) }
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -74,7 +75,7 @@ struct ToolStrip: View {
             .fixedSize()
             .foregroundStyle(.secondary)
             .accessibilityLabel("Timeline actions")
-            .help("Timeline actions")
+            .help("More timeline actions")
         }
         .padding(2)
         .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 7))
@@ -106,6 +107,18 @@ struct ToolStrip: View {
     }
 }
 
+/// Behind a switch in the strip while it's on: a chip tinted with the accent colour, so the state shows in
+/// any accent colour, graphite included.
+struct SwitchChip: View {
+    let isOn: Bool
+
+    var body: some View {
+        if isOn {
+            RoundedRectangle(cornerRadius: 5).fill(Color.accentColor.opacity(0.3))
+        }
+    }
+}
+
 /// Under the previews (docs/ui.md, E1): the Select and Blade tools, Snapping, back, play and forward, the
 /// time, and the timeline's zoom.
 struct TransportBar: View {
@@ -131,6 +144,7 @@ struct TransportBar: View {
             Spacer(minLength: 0)
             Button("Zoom out", systemImage: "minus.magnifyingglass") { model.zoom = TimelineZoom.clamped(model.zoom / 1.5) }
                 .labelStyle(.iconOnly).buttonStyle(.plain)
+                .help("Zoom out")
             ViewThatFits(in: .horizontal) {
                 Slider(value: $model.zoomExponent, in: TimelineZoom.exponentRange)
                     .frame(width: 80)
@@ -142,6 +156,7 @@ struct TransportBar: View {
             .layoutPriority(-1)
             Button("Zoom in", systemImage: "plus.magnifyingglass") { model.zoom = TimelineZoom.clamped(model.zoom * 1.5) }
                 .labelStyle(.iconOnly).buttonStyle(.plain)
+                .help("Zoom in")
             Button("Fit timeline", systemImage: "arrow.right.and.line.vertical.and.arrow.left") { model.fitRequest += 1 }
                 .labelStyle(.iconOnly).buttonStyle(.plain)
                 .help("Fit timeline (⇧Z)")
