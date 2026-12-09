@@ -44,8 +44,13 @@ struct BackgroundTasksButton: View {
 struct BackgroundTasksView: View {
     @Environment(AppModel.self) private var app
 
+    private var isEmpty: Bool {
+        app.preparingPreviews.isEmpty && app.timingTranscripts.isEmpty && app.normalizingPreviews.isEmpty
+            && app.processing.activity.isEmpty && app.processing.problems.isEmpty && app.exports.entries.isEmpty
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Background tasks").font(.headline)
                 Spacer()
@@ -53,86 +58,73 @@ struct BackgroundTasksView: View {
                     Button("Clear finished") { app.exports.clearFinished() }.controlSize(.small)
                 }
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if !app.preparingPreviews.isEmpty {
-                        section("Previews")
-                        ForEach(app.preparingPreviews.keys.sorted(by: { $0.uuidString < $1.uuidString }), id: \.self) { id in
-                            HStack(spacing: 8) {
-                                ProgressView().controlSize(.small)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(app.preparingPreviews[id] ?? "Take")
-                                    Text("Preparing preview…").font(.caption).foregroundStyle(.secondary)
+            .frame(minHeight: 22)
+            if isEmpty {
+                ContentUnavailableView("No tasks running", systemImage: "checkmark.circle")
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        waitingSection("Previews", app.preparingPreviews, detail: "Preparing preview…")
+                        waitingSection("Loudness preview", app.normalizingPreviews, detail: "Preparing normalized sound…")
+                        waitingSection("Transcript corrections", app.timingTranscripts, detail: "Timing corrected words…")
+                        if !app.processing.activity.isEmpty || !app.processing.problems.isEmpty {
+                            TaskSection("Processing") {
+                                let working = app.processing.activity.keys.sorted { $0.path < $1.path }
+                                let failed = app.processing.problems.keys.sorted { $0.path < $1.path }
+                                ForEach(working, id: \.self) { url in
+                                    TaskRow(tile: .spinner, title: url.lastPathComponent, isFirst: url == working.first) {
+                                        TaskDetail(app.processing.activity[url] ?? "Processing…")
+                                    } actions: {
+                                        IconButton("Open take", systemImage: "arrow.right.circle") { open(url) }
+                                    }
+                                }
+                                ForEach(failed, id: \.self) { url in
+                                    TaskRow(tile: .problem, title: url.lastPathComponent, isFirst: working.isEmpty && url == failed.first) {
+                                        TaskProblem(app.processing.problems[url] ?? "Processing failed")
+                                    } actions: {
+                                        IconButton("Open take", systemImage: "arrow.right.circle") { open(url) }
+                                    }
+                                }
+                            }
+                        }
+                        if !app.exports.entries.isEmpty {
+                            TaskSection("Exports", help: "Exports use the edit as it was when you pressed Export.") {
+                                let listed = app.exports.listed
+                                ForEach(listed) { entry in
+                                    ExportActivityRow(entry: entry, center: app.exports, isFirst: entry.id == listed.first?.id)
                                 }
                             }
                         }
                     }
-                    if !app.normalizingPreviews.isEmpty {
-                        section("Loudness preview")
-                        ForEach(app.normalizingPreviews.keys.sorted(by: { $0.uuidString < $1.uuidString }), id: \.self) { id in
-                            HStack(spacing: 8) {
-                                ProgressView().controlSize(.small)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(app.normalizingPreviews[id] ?? "Take")
-                                    Text("Preparing normalized sound…").font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                    if !app.timingTranscripts.isEmpty {
-                        section("Transcript corrections")
-                        ForEach(app.timingTranscripts.keys.sorted(by: { $0.uuidString < $1.uuidString }), id: \.self) { id in
-                            HStack(spacing: 8) {
-                                ProgressView().controlSize(.small)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(app.timingTranscripts[id] ?? "Take")
-                                    Text("Timing corrected words…").font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                    if !app.processing.activity.isEmpty || !app.processing.problems.isEmpty {
-                        section("Processing")
-                        ForEach(app.processing.activity.keys.sorted(by: { $0.path < $1.path }), id: \.self) { url in
-                            HStack(spacing: 8) {
-                                ProgressView().controlSize(.small)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Button(url.lastPathComponent) { open(url) }.buttonStyle(.link)
-                                    Text(app.processing.activity[url] ?? "Processing…").font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                        ForEach(app.processing.problems.keys.sorted(by: { $0.path < $1.path }), id: \.self) { url in
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(url.lastPathComponent).fontWeight(.medium)
-                                Label(app.processing.problems[url] ?? "Processing failed", systemImage: "exclamationmark.triangle")
-                                    .font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-                                Button("Open take") { open(url) }
-                            }
-                        }
-                    }
-                    if !app.exports.entries.isEmpty {
-                        section("Exports")
-                        Text("Exports use the edit as it was when you pressed Export.")
-                            .font(.caption).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        ForEach(app.exports.entries.reversed()) { entry in
-                            ExportActivityRow(entry: entry, center: app.exports)
-                        }
-                    }
-                    if app.preparingPreviews.isEmpty, app.timingTranscripts.isEmpty, app.normalizingPreviews.isEmpty, app.processing.activity.isEmpty, app.processing.problems.isEmpty, app.exports.entries.isEmpty {
-                        ContentUnavailableView("No tasks running", systemImage: "checkmark.circle")
-                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(maxHeight: 420)
             }
-            .frame(maxHeight: 420)
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
         .frame(width: 380)
     }
 
-    private func section(_ name: String) -> some View { Text(name).font(.caption.weight(.medium)).foregroundStyle(.secondary) }
+    /// Work with no measured fraction, listed by take: a spinner and what it is doing.
+    @ViewBuilder
+    private func waitingSection(_ name: String, _ takes: [UUID: String], detail: String) -> some View {
+        if !takes.isEmpty {
+            TaskSection(name) {
+                let ids = takes.keys.sorted { $0.uuidString < $1.uuidString }
+                ForEach(ids, id: \.self) { id in
+                    TaskRow(tile: .spinner, title: takes[id] ?? "Take", isFirst: id == ids.first) {
+                        TaskDetail(detail)
+                    } actions: {
+                        EmptyView()
+                    }
+                }
+            }
+        }
+    }
 
     private func open(_ url: URL) {
         app.openProject = url
@@ -140,64 +132,170 @@ struct BackgroundTasksView: View {
     }
 }
 
+/// A small heading over one kind of task.
+private struct TaskSection<Rows: View>: View {
+    let name: String
+    let help: String?
+    @ViewBuilder let rows: Rows
+
+    init(_ name: String, help: String? = nil, @ViewBuilder rows: () -> Rows) {
+        self.name = name
+        self.help = help
+        self.rows = rows()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(name)
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .help(help ?? "")
+                .padding(.top, 4)
+            rows
+        }
+    }
+}
+
+/// What the square at the start of a row shows.
+private enum TaskTile {
+    case symbol(String), spinner, problem
+}
+
+/// One task: a square that says what kind it is, its name over a line or two of detail, and its actions.
+/// Rows with one line of detail are all the same height.
+private struct TaskRow<Details: View, Actions: View>: View {
+    let tile: TaskTile
+    let title: String
+    let isFirst: Bool
+    @ViewBuilder let details: Details
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !isFirst { Divider().padding(.leading, 42) }
+            HStack(spacing: 10) {
+                tileView
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
+                    details
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 2) { actions }
+            }
+            .padding(.vertical, 8)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var tileView: some View {
+        let isProblem = if case .problem = tile { true } else { false }
+        return RoundedRectangle(cornerRadius: 7)
+            .fill(isProblem ? AnyShapeStyle(Color.red.opacity(0.15)) : AnyShapeStyle(.quaternary))
+            .frame(width: 32, height: 32)
+            .overlay {
+                switch tile {
+                case .symbol(let name): Image(systemName: name).foregroundStyle(.secondary)
+                case .spinner: ProgressView().controlSize(.small)
+                case .problem: Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// A line of detail under a task's name.
+private struct TaskDetail: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+    }
+}
+
+/// What went wrong, in place of a task's detail.
+private struct TaskProblem: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct IconButton: View {
+    let label: String
+    let systemImage: String
+    let action: () -> Void
+
+    init(_ label: String, systemImage: String, action: @escaping () -> Void) {
+        self.label = label
+        self.systemImage = systemImage
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 15))
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}
+
 private struct ExportActivityRow: View {
     let entry: ExportQueue.Entry
     let center: ExportCenter
+    let isFirst: Bool
 
     private var files: [URL] { entry.job.rows.flatMap(\.files) }
+    private var plan: ExportPlan? { center.plan(for: entry.id) }
+
+    private var tile: TaskTile {
+        if case .finished(.failed) = entry.job.phase { return .problem }
+        if entry.items.contains(where: { if case .video = $0 { true } else { false } }) { return .symbol("film") }
+        return .symbol("doc.text")
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(entry.title).fontWeight(.medium).lineLimit(2)
-                Spacer(minLength: 8)
-                if entry.isActive {
-                    Button(entry.job.phase == .setup ? "Cancel" : "Stop") { center.stop(entry.id) }
-                        .controlSize(.small).disabled(entry.job.phase == .stopping)
-                }
-            }
-            Text(entry.status).font(.caption).foregroundStyle(.secondary)
-            ForEach(entry.job.rows) { row in
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text(row.label)
-                        Spacer()
-                        if row.id != .handoff || !entry.isActive {
-                            Text(!entry.isActive && row.files.isEmpty ? "Not completed" : row.status).monospacedDigit()
-                        }
-                    }
-                    .font(.caption).foregroundStyle(.secondary)
-                    if entry.isActive {
-                        if row.state == .preparing || (row.id == .handoff && entry.job.phase != .setup) { ProgressView() }
-                        else { ProgressView(value: row.progress) }
-                    }
-                }
-            }
+        TaskRow(tile: tile, title: entry.title, isFirst: isFirst) {
             if case .finished(.failed(let message)) = entry.job.phase {
-                Label(message, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                TaskProblem(message)
+            }
+            let folder = plan.map { FileManager.default.displayName(atPath: $0.destination.path(percentEncoded: false)) }
+            ForEach(Array(entry.lines(folder: folder).enumerated()), id: \.offset) { _, line in
+                HStack(spacing: 8) {
+                    Text(line.text).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 0)
+                    if let trailing = line.trailing { Text(trailing).monospacedDigit() }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                switch line.progress {
+                case .fraction(let value): ProgressView(value: value).controlSize(.small).padding(.vertical, 2)
+                case .indeterminate: ProgressView().progressViewStyle(.linear).controlSize(.small).padding(.vertical, 2)
+                case nil: EmptyView()
+                }
             }
             ForEach(entry.job.warnings, id: \.self) { warning in
-                Label(warning, systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Text(warning).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
-            if let plan = center.plan(for: entry.id) {
-                Text(plan.destination.path(percentEncoded: false))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    .help(plan.destination.path(percentEncoded: false))
-                if !entry.isActive {
-                    HStack {
-                        Button("Show in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting(files.isEmpty ? [plan.destination] : files)
-                        }
-                        if let video = files.first(where: { $0.pathExtension == "mp4" }) {
-                            Button("Open video") { NSWorkspace.shared.open(video) }
-                        }
-                    }
-                    .controlSize(.small)
+        } actions: {
+            if entry.isActive {
+                IconButton(entry.job.phase == .setup ? "Cancel" : "Stop", systemImage: "xmark.circle") { center.stop(entry.id) }
+                    .disabled(entry.job.phase == .stopping)
+            } else if let plan {
+                if let video = files.first(where: { $0.pathExtension == "mp4" }) {
+                    IconButton("Open video", systemImage: "play.circle") { NSWorkspace.shared.open(video) }
+                }
+                IconButton("Show in Finder", systemImage: "magnifyingglass") {
+                    NSWorkspace.shared.activateFileViewerSelecting(files.isEmpty ? [plan.destination] : files)
                 }
             }
-            Divider()
         }
+        .help(plan?.destination.path(percentEncoded: false) ?? "")
     }
 }

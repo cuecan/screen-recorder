@@ -23,6 +23,7 @@ final class ExportCenter {
     init(renderer: Renderer? = nil) { self.renderer = renderer ?? Self.render }
 
     var entries: [ExportQueue.Entry] { queue.entries }
+    var listed: [ExportQueue.Entry] { queue.listed }
     var activeCount: Int { entries.filter(\.isActive).count }
 
     func plan(for id: UUID) -> ExportPlan? { resources[id]?.plan }

@@ -7,12 +7,63 @@ public struct ExportQueue: Sendable {
         public let id: UUID
         public let title: String
         public fileprivate(set) var job = ExportJob()
-        fileprivate let items: [ExportJob.Item]
+        /// What the export makes, in the order it makes them.
+        public let items: [ExportJob.Item]
         public var isActive: Bool {
             switch job.phase { case .setup, .running, .stopping: true; case .finished: false }
         }
         public var status: String { job.phase == .setup ? "Queued" : job.phase.title }
+
+        /// What the list of background tasks shows under the export's name, one line per output.
+        /// A failed export shows its message instead, so it has no lines. The state leads the first
+        /// line, and a finished export's folder ends the last.
+        public func lines(folder: String?) -> [ExportJob.Line] {
+            switch job.phase {
+            case .setup:
+                return items.enumerated().map { index, item in
+                    ExportJob.Line(text: index == 0 ? "Queued · \(item.label)" : item.label)
+                }
+            case .running:
+                return job.rows.map { row in
+                    let isHandoff = row.id == .handoff
+                    let progress: ExportJob.Line.Progress? = switch row.state {
+                    case .complete: nil
+                    case .preparing: .indeterminate
+                    case .waiting: isHandoff ? .indeterminate : nil
+                    case .running(let value): isHandoff ? .indeterminate : .fraction(value)
+                    }
+                    let isDone = if case .complete = row.state { true } else { false }
+                    return ExportJob.Line(text: row.label, trailing: isHandoff && !isDone ? nil : row.status, progress: progress)
+                }
+            case .stopping:
+                return job.rows.enumerated().map { index, row in
+                    ExportJob.Line(text: index == 0 ? "Stopping · \(row.label)" : row.label)
+                }
+            case .finished(.failed):
+                return []
+            case .finished(.cancelled):
+                // Say which outputs were made only when some were and some weren't.
+                let isPartial = job.rows.contains { !$0.files.isEmpty } && job.rows.contains { $0.files.isEmpty }
+                return job.rows.enumerated().map { index, row in
+                    ExportJob.Line(
+                        text: index == 0 ? "Stopped · \(row.label)" : row.label,
+                        trailing: isPartial ? (row.files.isEmpty ? "Not completed" : "Done") : nil
+                    )
+                }
+            case .finished(.success):
+                let last = job.rows.count - 1
+                return job.rows.enumerated().map { index, row in
+                    ExportJob.Line(
+                        text: index == last ? [row.label, folder].compactMap(\.self).joined(separator: " · ") : row.label,
+                        trailing: row.files.isEmpty ? "Not completed" : nil
+                    )
+                }
+            }
+        }
     }
+
+    /// Exports still to finish in the order they run, then finished ones, newest first.
+    public var listed: [Entry] { entries.filter(\.isActive) + entries.filter { !$0.isActive }.reversed() }
 
     public struct Attempt: Equatable, Sendable {
         public let entry: UUID

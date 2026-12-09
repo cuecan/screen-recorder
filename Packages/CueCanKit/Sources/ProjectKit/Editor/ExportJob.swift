@@ -54,6 +54,24 @@ public struct ExportJob: Equatable, Sendable {
         }
     }
 
+    /// One line under an export's name in the list of background tasks.
+    public struct Line: Equatable, Sendable {
+        public enum Progress: Equatable, Sendable {
+            /// Work with no measured fraction, such as preparing the composition.
+            case indeterminate
+            case fraction(Double)
+        }
+        public let text: String
+        public let trailing: String?
+        public let progress: Progress?
+
+        public init(text: String, trailing: String? = nil, progress: Progress? = nil) {
+            self.text = text
+            self.trailing = trailing
+            self.progress = progress
+        }
+    }
+
     public private(set) var phase: Phase = .setup
     public private(set) var rows: [Row] = []
     public private(set) var warnings: [String] = []
