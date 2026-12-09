@@ -26,12 +26,12 @@
   <img src="docs/images/editor.jpg" width="900" alt="The CueCan editor: a take with the screen and a camera card, its transcript, and the timeline">
 </p>
 
-CueCan records your screen and camera, transcribes and cleans up your audio locally on your Mac, and gives you a fast editor built for talking-head videos and screencasts. Everything stays on your machine.
+Snap windows into a smaller 16:9 or 9:16 frame so your subject fills the video without zooming in post. CueCan records separate local tracks, cleans up and transcribes your voice on your Mac, and lets you cut mistakes straight from the transcript. Everything stays on your machine.
 
 ## Recording
 
-- Record your screen and camera together, or just your camera.
-- Pick 16:9, 9:16, or both before you hit record. CueCan frames the right capture region on your display and snaps windows into it when you drag them over.
+- Record your screen and camera together, just your screen, or just your camera.
+- Pick 16:9, 9:16, or both before you hit record. Drag windows into the frame to snap them edge to edge, and shrink the frame (1.5×, 2×, or 3×) so text and UI stay readable without zooming in post.
 - Screen, camera, microphone, and system audio are recorded as separate files so nothing gets baked together.
 - Calibrate your camera-to-mic lip sync once, and every recording lines up automatically.
 
@@ -82,7 +82,7 @@ cd screen-recorder
 open CueCan.xcodeproj        # Xcode 27; select your own signing team, then Run
 ```
 
-Debug builds work straight from Xcode. For Release builds (or Smooth cut), run `scripts/build-cuecan-ml.sh` first to build the MLX helper (requires Xcode's Metal Toolchain).
+Debug builds work straight from Xcode. For Release builds (or Smooth cut), run `scripts/build-cuecan-ml.sh` first to build the MLX helper (requires Xcode's Metal Toolchain). Self-compiled builds have automatic updates turned off; pull and rebuild to update.
 
 To run the package tests:
 
@@ -90,16 +90,16 @@ To run the package tests:
 cd Packages/CueCanKit && swift test
 ```
 
-Most of the logic lives in the Swift package at `Packages/CueCanKit`, with a thin SwiftUI app in `CueCan/`. See [`docs/architecture.md`](docs/architecture.md) for how the modules fit together, and [`AGENTS.md`](AGENTS.md) for repository conventions.
+Most of the logic lives in the Swift package at `Packages/CueCanKit`, with a thin SwiftUI app in `CueCan/`. See [`docs/architecture.md`](docs/architecture.md) for how the modules fit together, [`AGENTS.md`](AGENTS.md) for repository conventions, and [`CONTRIBUTING.md`](.github/CONTRIBUTING.md) for bug reports and feedback (we don't accept external pull requests right now).
 
 ## License
 
 CueCan is [source-available](LICENSE). The code is public so you (or your agent) can inspect it and verify that your recordings and data never leave your Mac.
 
-Official signed and notarized beta builds are free for everyone, including companies. Each beta build records and edits for 30 days from its release date (after that, existing projects stay playable and exportable), and updates are free.
+CueCan is currently in public beta. Official signed and notarized beta builds are free for everyone, including companies. Each beta build records and edits for 30 days from its release date (after that, existing projects stay playable and exportable), and beta updates are free.
 
-At 1.0, official builds will be a one-time purchase with no subscription. Buying the binary skips the Xcode build setup, includes automatic updates, and directly supports ongoing development.
+Official binaries are a one-time purchase with no subscription (early supporter licenses are available on [cuecan.com](https://cuecan.com/#pricing)). Buying the binary skips the Xcode build setup, includes automatic updates, and directly supports ongoing development.
 
-If you're a solo individual, you're welcome to compile the source yourself and use it however you like, even on monetized channels. Companies and organizations (more than one person) need a paid license per seat at 1.0 even if compiling from source. Redistributing compiled binaries isn't allowed.
+If you're a solo individual, you're always free to compile the source yourself and use it however you like, even on monetized channels. Companies and organizations (more than one person) need a paid license per seat at 1.0 even if compiling from source. Copying code into other products or redistributing compiled binaries isn't allowed.
 
 Third-party libraries and speech models are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The CueCan name and app icon aren't covered by this license.
