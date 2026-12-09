@@ -19,6 +19,22 @@ struct EditorCommands: Commands {
     @FocusedValue(\.editorModel) private var model
 
     var body: some Commands {
+        // The edit's own history, shared with an agent's changes, in place of the window's undo manager,
+        // which knows nothing of it. While a text field has the keyboard, the items undo its typing instead.
+        CommandGroup(replacing: .undoRedo) {
+            Button("Undo") {
+                if Self.typingHasTheKeyboard || model == nil { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) }
+                else { model?.undo() }
+            }
+            .keyboardShortcut("z", modifiers: .command)
+            .disabled(model.map { $0.history.isEmpty } ?? false)
+            Button("Redo") {
+                if Self.typingHasTheKeyboard || model == nil { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }
+                else { model?.redo() }
+            }
+            .keyboardShortcut("z", modifiers: [.command, .shift])
+            .disabled(model.map { !$0.canRedo } ?? false)
+        }
         CommandMenu("Timeline") {
             if let model {
                 TimelineActions(model: model)
@@ -26,6 +42,14 @@ struct EditorCommands: Commands {
                 Button("Open a take to edit") {}.disabled(true)
             }
         }
+    }
+}
+
+extension EditorCommands {
+    /// Whether a field being typed in has the keyboard. The transcript is a text view too, but it can't be
+    /// typed in, so Undo there is the edit's.
+    fileprivate static var typingHasTheKeyboard: Bool {
+        (NSApp.keyWindow?.firstResponder as? NSTextView)?.isEditable == true
     }
 }
 

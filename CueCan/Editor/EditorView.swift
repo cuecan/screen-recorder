@@ -149,12 +149,8 @@ struct EditorView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup {
-            Button("Undo", systemImage: "arrow.uturn.backward") { model.undo() }
-                .help(model.history.last.map { "Undo \($0.reason)" } ?? "Nothing to undo")
-                .disabled(model.history.isEmpty)
-            Button("Redo", systemImage: "arrow.uturn.forward") { model.redo() }
-                .disabled(!model.canRedo)
+        // Undo and Redo are in the Edit menu, on ⌘Z and ⇧⌘Z.
+        ToolbarItem {
             Button("History", systemImage: "clock.arrow.circlepath") { showsHistory.toggle() }
                 .popover(isPresented: $showsHistory, arrowEdge: .bottom) { HistoryPopover(model: model) }
         }

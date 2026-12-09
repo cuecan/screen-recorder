@@ -3,7 +3,7 @@ import ProjectKit
 import RenderKit
 import SwiftUI
 
-/// Reviews the files, name and destination before handing a frozen export to the app-owned queue.
+/// Chooses what to export, its name and its folder before handing a frozen export to the app-owned queue.
 /// Dismissing this setup sheet never cancels an export that has already started.
 struct EditorExportSheet: View {
     let model: EditorModel
@@ -26,43 +26,58 @@ struct EditorExportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Export").font(.title2.weight(.semibold))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Export").font(.title3.weight(.semibold))
                 Text("\(model.project?.title ?? "Take") · \(model.clock(model.duration))")
                     .foregroundStyle(.secondary).lineLimit(2)
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    setup
-                    Divider()
-                    destinationRows
-                    if let plan {
-                        fileReview(plan)
-                    } else if problem == nil {
-                        ProgressView("Preparing export…").controlSize(.small)
+            // One column of labels and one of controls, so what to export, where it goes and the
+            // action read top to bottom without the rows drifting apart.
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
+                row("Export") {
+                    Picker("Export", selection: $kind) {
+                        Text("Finished video").tag(Kind.finished)
+                        Text("For another editor").tag(Kind.handoff)
+                    }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                }
+                switch kind {
+                case .finished: finishedRows
+                case .handoff: handoffRows
+                }
+                Divider()
+                row("Name") {
+                    TextField("Export name", text: $name).textFieldStyle(.roundedBorder)
+                    if !conflicts.isEmpty {
+                        Text(conflictMessage).font(.caption).foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(.trailing, 2)
+                row("Save to") {
+                    Button { choose() } label: { Label(folderName, systemImage: "folder") }
+                        .help(destination.path(percentEncoded: false))
+                }
             }
-            .frame(maxHeight: 530)
             .disabled(starting)
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Text(app.betaHasEnded ? "Exports your saved edit." : "Uses the edit when you press Export. You can keep editing.")
-                    .font(.caption).foregroundStyle(.secondary)
+                if inputs == nil && problem == nil {
+                    ProgressView().controlSize(.small).help("Preparing export…")
+                }
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(starting ? "Preparing…" : "Export") { start() }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
                     .disabled(starting || !canExport)
+                    .help(app.betaHasEnded ? "Exports your saved edit." : "Uses the edit when you press Export. You can keep editing.")
             }
         }
-        .padding(22)
-        .frame(width: 510)
+        .padding(20)
+        .frame(width: 440)
         .task {
             shapes = Set(model.outputs)
             name = ExportPlan.baseName(model.project?.title ?? "Export")
@@ -77,82 +92,68 @@ struct EditorExportSheet: View {
         .onDisappear { preparation?.cancel() }
     }
 
-    @ViewBuilder
-    private var setup: some View {
-        Picker("Export", selection: $kind) {
-            Text("Finished video").tag(Kind.finished)
-            Text("For another editor").tag(Kind.handoff)
+    /// A label in the trailing-aligned first column, and its controls stacked in the second.
+    private func row(_ label: String, help: String? = nil, @ViewBuilder content: () -> some View) -> some View {
+        GridRow(alignment: .firstTextBaseline) {
+            Text(label).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+                .help(help ?? "")
+            VStack(alignment: .leading, spacing: 6) { content() }
         }
-        .pickerStyle(.segmented).labelsHidden()
-        switch kind {
-        case .finished:
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(model.outputs, id: \.self) { shape in
-                    Toggle(shape == .landscape ? "Video · 16:9" : "Short · 9:16", isOn: binding(shape))
-                }
-                Toggle("Transcript · SRT and text", isOn: $transcript)
+    }
+
+    @ViewBuilder
+    private var finishedRows: some View {
+        row("Include") {
+            ForEach(model.outputs, id: \.self) { shape in
+                Toggle(shape == .landscape ? "16:9 video" : "9:16 short", isOn: binding(shape))
             }
-            LabeledContent("Size") {
+            Toggle("Transcript", isOn: $transcript).help("SRT and text")
+        }
+        Group {
+            row("Size") {
                 Picker("Size", selection: $fourK) {
                     Text("1080p").tag(false)
                     Text("4K").tag(true)
                 }
-                .pickerStyle(.segmented).labelsHidden().frame(width: 180)
-            }
-            if fourK, let camera = smallestCamera, camera.height < 2160 {
-                Text("The camera was recorded smaller than 4K, so it will look softer.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            DisclosureGroup("Video settings") {
-                VStack(alignment: .leading, spacing: 8) {
-                    Picker("Codec", selection: $codec) {
-                        ForEach(ExportSettings.Codec.allCases, id: \.self) { Text($0.displayName).tag($0) }
-                    }
-                    .pickerStyle(.menu)
-                    Text("Sound is levelled to −14 LUFS for YouTube.")
-                        .font(.caption).foregroundStyle(.secondary)
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                if fourK, let camera = smallestCamera, camera.height < 2160 {
+                    Text("The camera will look softer.").font(.caption).foregroundStyle(.secondary)
+                        .help("The camera was recorded smaller than 4K.")
                 }
-                .padding(.top, 6)
             }
-        case .handoff:
-            Text("A timeline for Final Cut or Resolve, with captions and a transcript.")
-                .fixedSize(horizontal: false, vertical: true)
-            Text("Backgrounds, rounded corners and borders don’t carry over.")
+            row("Codec", help: "Sound is levelled to −14 LUFS for YouTube.") {
+                Picker("Codec", selection: $codec) {
+                    ForEach(ExportSettings.Codec.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.menu).labelsHidden().fixedSize()
+            }
+        }
+        .disabled(shapes.isEmpty)
+        .help(shapes.isEmpty ? "Include a video to choose its size and codec." : "")
+    }
+
+    @ViewBuilder
+    private var handoffRows: some View {
+        row("Makes") {
+            Text("A Final Cut or Resolve timeline")
+            Text("With captions and a transcript. Backgrounds, corners and borders don’t carry over.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        row("") {
             Toggle("Split at silences", isOn: $splitAtSilences)
                 .help("Cuts at every silence without removing anything")
         }
     }
 
-    private var destinationRows: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            LabeledContent("Name") {
-                TextField("Export name", text: $name).textFieldStyle(.roundedBorder)
-                    .accessibilityLabel("Export name")
-            }
-            HStack(alignment: .firstTextBaseline) {
-                Text("Save to").fixedSize()
-                Text(destination.path(percentEncoded: false))
-                    .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .help(destination.path(percentEncoded: false))
-                Button("Choose…") { choose() }
-            }
-        }
+    /// The folder as Finder names it; the full path is on hover.
+    private var folderName: String {
+        FileManager.default.displayName(atPath: destination.path(percentEncoded: false))
     }
-
-    private func fileReview(_ plan: ExportPlan) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Files").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            ForEach(plan.outputURLs, id: \.self) { file in
-                Label(file.lastPathComponent, systemImage: file.pathExtension == "mp4" ? "film" : "doc.text")
-                    .font(.callout).lineLimit(2).textSelection(.enabled)
-            }
-            if !conflicts.isEmpty {
-                Text("Already in use: \(conflicts.map(\.lastPathComponent).joined(separator: ", ")). Choose another name or folder.")
-                    .font(.caption).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
-            }
-        }
+    private var conflictMessage: String {
+        guard let first = conflicts.first?.lastPathComponent else { return "" }
+        return conflicts.count == 1
+            ? "“\(first)” is already in \(folderName)."
+            : "“\(first)” and \(conflicts.count - 1) more are already in \(folderName)."
     }
 
     private var operation: ExportPlan.Kind {
