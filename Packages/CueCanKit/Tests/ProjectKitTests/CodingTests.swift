@@ -97,7 +97,8 @@ import Testing
                     media: MediaInfo(duration: 59.99, audio: .init(sampleRate: 48_000, channels: 1, codec: "lpcm"))
                 ),
             ],
-            captureArea: CaptureArea(ratio: .nineByEight, heightPoints: 810)
+            captureArea: CaptureArea(ratio: .nineByEight, heightPoints: 810),
+            screenIncludesCursor: false
         )
         project.addSource(
             name: "IMG_2231.MOV",
@@ -142,10 +143,11 @@ import Testing
             ),
         ]
         edit.overlays = [
-            Overlay(id: edit.makeClipID(), media: .source(SourceID(number: 4)), over: .words(range(w(3), w(9)))),
-            Overlay(id: edit.makeClipID(), media: .file(FileReference(path: "/tmp/shot.png"), isStill: true), over: .time(source: SourceID(number: 1), range: TimeRange(start: 2, end: 5)), placement: .inScreensPlace),
+            Overlay(id: edit.makeOverlayID(), media: .source(SourceID(number: 4)), over: .words(range(w(3), w(9)))),
+            Overlay(id: edit.makeOverlayID(), media: .file(FileReference(path: "overlays/shot.png"), isStill: true), over: .time(source: SourceID(number: 1), range: TimeRange(start: 2, end: 5)), placement: .inScreensPlace),
         ]
         edit.freezes = [Freeze(id: edit.makeFreezeID(), source: SourceID(number: 1), range: TimeRange(start: 3, end: 4))]
+        edit.markers = [Marker(id: edit.makeMarkerID(), source: SourceID(number: 1), time: 2.5, label: "Chapter 1")]
         edit.fixes = [
             WordFix(replaces: range(w(3), w(4)), words: [Word(id: WordID(number: 90), text: "CueCan", start: 1, end: 1.5)], isTimed: false),
             WordFix(replaces: range(w(90), w(90)), words: [Word(id: WordID(number: 91), text: "Cue", start: 1, end: 1.2),
@@ -165,5 +167,70 @@ import Testing
             loudnessTarget: -16
         )
         #expect(try roundTrip(edit) == edit)
+    }
+
+    @Test func fileReferenceEncodesAsAFlatStringInTracksAndOverlays() throws {
+        let track = SourceTrack(
+            kind: .screen,
+            file: .inProject("recordings/screen.mov"),
+            media: MediaInfo(duration: 10)
+        )
+        let trackJSON = try json(track)
+        #expect(trackJSON["file"] as? String == "recordings/screen.mov")
+        #expect(try roundTrip(track) == track)
+
+        let overlay = Overlay(
+            id: OverlayID(number: 3),
+            media: .file(.inProject("overlays/shot.png"), isStill: true),
+            over: .time(source: SourceID(number: 1), range: TimeRange(start: 0, end: 1))
+        )
+        let overlayJSON = try json(overlay)
+        #expect(overlayJSON["id"] as? String == "o_3")
+        #expect(overlayJSON["file"] as? String == "overlays/shot.png")
+        #expect(try roundTrip(overlay) == overlay)
+    }
+
+    @Test func missingRequiredFieldsFailWhileOmittedOptionalSectionsDecode() throws {
+        #expect(throws: DecodingError.self) {
+            try ProjectJSON.decoder.decode(Edit.self, from: Data(#"{"formatVersion": 15}"#.utf8))
+        }
+        #expect(throws: DecodingError.self) {
+            try ProjectJSON.decoder.decode(
+                Project.self,
+                from: Data(#"{"formatVersion": 4, "id": "00000000-0000-0000-0000-000000000001", "title": "Take", "createdAt": "2026-12-08T00:00:00Z"}"#.utf8)
+            )
+        }
+
+        let editJSON = try json(Edit())
+        #expect(editJSON["markers"] == nil)
+        #expect(editJSON["captions"] == nil)
+        #expect(try roundTrip(Edit()) == Edit())
+
+        let state = EditorState(
+            playhead: 4.5,
+            selection: EditorState.Selection(clips: [ClipID(number: 1)]),
+            markIn: 1,
+            markOut: 5,
+            shape: .vertical,
+            editRevision: 3,
+            updatedAt: Date(timeIntervalSince1970: 1_000)
+        )
+        #expect(try roundTrip(state) == state)
+    }
+
+    @Test func shiftedPointerKeepsTheLastPositionBeforeZeroAtZero() {
+        let samples: [ScreenLog.PointerSample] = [
+            .init(t: 0.2, x: 0.1, y: 0.2),
+            .init(t: 0.9, x: 0.4, y: 0.5),
+            .init(t: 2.5, x: 0.8, y: 0.7),
+        ]
+        let shifted = ScreenLog.shiftedPointer(samples, by: -1.0)
+        #expect(shifted == [
+            .init(t: 0, x: 0.4, y: 0.5),
+            .init(t: 1.5, x: 0.8, y: 0.7),
+        ])
+
+        let exactZero = ScreenLog.shiftedPointer([.init(t: 0.5, x: 0.1, y: 0.1), .init(t: 1.0, x: 0.2, y: 0.2)], by: -1.0)
+        #expect(exactZero == [.init(t: 0, x: 0.2, y: 0.2)])
     }
 }

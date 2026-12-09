@@ -16,7 +16,7 @@ import Testing
         let source = SourceID(number: 1)
         var edit = Edit(main: [Clip(id: ClipID(number: 8), source: source, sourceIn: 0, sourceOut: 1)])
         #expect(edit.makeClipID() == ClipID(number: 9))
-        edit.overlays.append(Overlay(id: ClipID(number: 20), media: .source(source), over: .words(ItemRange(w(1)))))
+        edit.overlays.append(Overlay(id: OverlayID(number: 20), media: .source(source), over: .words(ItemRange(w(1)))))
         #expect(edit.makeClipID() == ClipID(number: 21))
     }
 

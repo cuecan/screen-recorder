@@ -6,6 +6,7 @@ import Foundation
 /// 2026-11-06 Editing with Claude/
 ///   project.json   the sources
 ///   recordings/    what the app recorded
+///   overlays/      overlay images and videos copied into the project
 ///   proxies/       small copies for preview, regenerable
 ///   audio/         cleaned voice per mic source, regenerable
 ///   transcripts/   one per source: words and silences with ids and times
@@ -24,7 +25,7 @@ public struct ProjectFolder: Sendable, Hashable {
 
     /// The folders inside a project.
     public enum Folder: String, CaseIterable, Sendable {
-        case recordings, proxies, audio, transcripts, history, exports, screen
+        case recordings, overlays, proxies, audio, transcripts, history, exports, screen
     }
 
     public let url: URL
@@ -138,11 +139,39 @@ public struct ProjectFolder: Sendable, Hashable {
     public func loadTranscript(for source: SourceID) throws(ProjectFolderError) -> Transcript? {
         let fileURL = transcriptURL(for: source)
         guard FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)) else { return nil }
-        let transcript: Transcript = try read(fileURL)
-        guard transcript.formatVersion <= Transcript.currentFormatVersion else {
-            throw .newerFormat(fileURL, transcript.formatVersion)
+        return try readVersioned(fileURL, current: Transcript.currentFormatVersion)
+    }
+
+    /// Copies an overlay file into the project's `overlays/` folder so moving the project or cleaning up
+    /// Desktop/Downloads never breaks it. On APFS volumes, `copyItem` clones data without extra disk space.
+    /// A file already inside the project folder is referenced in place.
+    public func importOverlayFile(from sourceURL: URL) throws(ProjectFolderError) -> FileReference {
+        let standardized = sourceURL.standardizedFileURL
+        let rootPath = url.path(percentEncoded: false)
+        let sourcePath = standardized.path(percentEncoded: false)
+        let prefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+        if sourcePath.hasPrefix(prefix) {
+            return .inProject(String(sourcePath.dropFirst(prefix.count)))
         }
-        return transcript
+        let overlaysFolder = url(for: .overlays)
+        let fileManager = FileManager.default
+        do {
+            try fileManager.createDirectory(at: overlaysFolder, withIntermediateDirectories: true)
+            let originalName = standardized.lastPathComponent
+            let ext = standardized.pathExtension
+            let stem = ext.isEmpty ? originalName : String(originalName.dropLast(ext.count + 1))
+            var candidate = originalName
+            var number = 2
+            while fileManager.fileExists(atPath: overlaysFolder.appending(path: candidate).path(percentEncoded: false)) {
+                candidate = ext.isEmpty ? "\(stem)-\(number)" : "\(stem)-\(number).\(ext)"
+                number += 1
+            }
+            let destination = overlaysFolder.appending(path: candidate)
+            try fileManager.copyItem(at: standardized, to: destination)
+            return .inProject("\(Folder.overlays.rawValue)/\(candidate)")
+        } catch {
+            throw .couldNotWrite(overlaysFolder, error.localizedDescription)
+        }
     }
 
     /// Every transcript in the project, with the edit's fixes laid over them (docs/decisions.md, 69): the

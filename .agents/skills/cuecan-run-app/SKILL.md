@@ -31,11 +31,11 @@ tccutil reset All com.jelled.CueCan
 
 ## Settings for testing
 
-Set these from Xcode's debugger or from Terminal.app. A sandboxed agent shell can write preferences somewhere the app doesn't read; if `defaults write` seems to do nothing, that's why.
+Set these from Xcode's debugger or with `defaults`. Give `defaults` the file's path, not the bundle id: if a sandboxed copy of CueCan ever ran on this Mac, `~/Library/Containers/com.jelled.CueCan` exists and the bundle id writes there, where the app doesn't read.
 
 ```sh
-defaults write com.jelled.CueCan betaBuiltOn 2026-01-01
-defaults delete com.jelled.CueCan accessSetupDone
+defaults write ~/Library/Preferences/com.jelled.CueCan betaBuiltOn 2026-01-01
+defaults delete ~/Library/Preferences/com.jelled.CueCan accessSetupDone
 ```
 
 In Xcode's debugger, pause, set and continue:

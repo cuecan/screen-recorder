@@ -17,7 +17,7 @@ import ProjectKit
 
     @Test func brollFollowsItsWordsAndSplitsTheStretches() throws {
         var edit = Edit(main: [clip(1, 0.95, 4.2)])
-        edit.overlays = [Overlay(id: ClipID(number: 9), media: .source(SourceID(number: 2)), sourceIn: 5, over: .words(ItemRange(first: w(4), last: w(5))))]
+        edit.overlays = [Overlay(id: OverlayID(number: 9), media: .source(SourceID(number: 2)), sourceIn: 5, over: .words(ItemRange(first: w(4), last: w(5))))]
         let timeline = EditTimeline(edit: edit, transcripts: TranscriptIndex([speech]))
         let broll = try #require(timeline.overlays.first)
         // "this is" snaps to 2.95…3.5ish; on the timeline that's 0.95 s earlier.
@@ -30,7 +30,7 @@ import ProjectKit
         // "Hello there." plays, then 5 s of another source, then "this is the take." The B-roll over all of
         // those words must not cover the other source's clip.
         var edit = Edit(main: [clip(1, 0.95, 1.9), clip(2, source: 3, 0, 5), clip(3, 2.95, 4.2)])
-        edit.overlays = [Overlay(id: ClipID(number: 9), media: .source(SourceID(number: 2)), sourceIn: 10, over: .words(ItemRange(first: w(1), last: w(7))))]
+        edit.overlays = [Overlay(id: OverlayID(number: 9), media: .source(SourceID(number: 2)), sourceIn: 10, over: .words(ItemRange(first: w(1), last: w(7))))]
         let timeline = EditTimeline(edit: edit, transcripts: TranscriptIndex([speech]))
         #expect(timeline.overlays.count == 2)
         let other = timeline.clips[1].timeline
@@ -44,7 +44,7 @@ import ProjectKit
 
     @Test func brollOverWordsThatWereCutIsLeftOut() {
         var edit = Edit(main: [clip(1, 0.95, 1.9)])
-        edit.overlays = [Overlay(id: ClipID(number: 9), media: .source(SourceID(number: 2)), over: .words(ItemRange(first: w(4), last: w(5))))]
+        edit.overlays = [Overlay(id: OverlayID(number: 9), media: .source(SourceID(number: 2)), over: .words(ItemRange(first: w(4), last: w(5))))]
         #expect(EditTimeline(edit: edit, transcripts: TranscriptIndex([speech])).overlays.isEmpty)
     }
 

@@ -40,21 +40,15 @@ struct NudgeCutTool: EditorTool {
             let project = try folder.loadProject()
             let edit = try folder.loadEdit()
             let rate = Double(RenderFrameRate.standard(for: project, playing: edit.main.map(\.source)))
-            let speed = edit.main.first { $0.id == clipID }?.speed.rate ?? 1
-            seconds = frames / rate * speed
+            let speed = edit.main.first { $0.id == clipID }?.speed ?? .normal
+            seconds = frames / rate * speed.rate
         } else {
             throw ToolError.missingArgument("milliseconds")
         }
         let recordingLengths = Dictionary(uniqueKeysWithValues: try folder.loadProject().sources.map { ($0.id, $0.duration) })
         let (edit, result) = try context.change(folder, reason: "Nudged the \(edge.rawValue) of \(clipID) by \((seconds * 1000).formatted(.number.precision(.fractionLength(0)))) ms") { edit, transcripts in
-            let result = try edit.nudge(edge, of: clipID, by: seconds, transcripts: transcripts)
-            // A source with no transcript has no length for the nudge to be checked against: use the
-            // recording's own.
-            if let clip = edit.main.first(where: { $0.id == clipID }), let length = recordingLengths[clip.source],
-               clip.playedRange.end > length + 0.001 {
-                throw EditError.nudgeOutsideRecording(clipID)
-            }
-            return result
+            let sourceDuration = edit.main.first { $0.id == clipID }.flatMap { recordingLengths[$0.source] }
+            return try edit.nudge(edge, of: clipID, by: seconds, transcripts: transcripts, sourceDuration: sourceDuration)
         }
         var message = "Moved the \(edge.rawValue) of \(clipID) to \(String(format: "%.3f", result.edgeTime)) s in the source."
         if !result.wordsAtEdge.isEmpty {

@@ -277,6 +277,51 @@ import Testing
         #expect(throws: EditError.unknownOverlay(overlay.id)) { try edit.removeOverlay(overlay.id) }
     }
 
+    // MARK: - Markers & nudge bounds
+
+    @Test func markersFollowCutsAndDeduplicate() throws {
+        var edit = try wholeTake()
+        let marker = try #require(try edit.addMarker(atTimeline: 5.0, label: "Demo"))
+        #expect(marker.id.description.hasPrefix("m_"))
+        #expect(marker.source == source && marker.time.isClose(to: 5.0))
+        // Adding again within 0.01 s is a no-op.
+        #expect(try edit.addMarker(atTimeline: 5.004) == nil)
+        #expect(edit.markers.count == 1)
+
+        // Cutting 2 s before the marker shifts its timeline position without losing its source moment.
+        try edit.cut(timeline: TimeRange(start: 0, end: 2))
+        let positions = edit.markerPositions
+        #expect(positions.count == 1)
+        #expect(positions[0].time.isClose(to: 3.0))
+
+        try edit.removeMarker(marker.id)
+        #expect(edit.markers.isEmpty)
+        #expect(throws: EditError.unknownMarker(marker.id)) { try edit.removeMarker(marker.id) }
+    }
+
+    @Test func toggleMarkerAddsAndRemovesNearestMarkerWithinTolerance() throws {
+        var edit = try wholeTake()
+        let first = try #require(try edit.toggleMarker(atTimeline: 3.0, label: "A"))
+        let second = try #require(try edit.toggleMarker(atTimeline: 3.15, label: "B"))
+        #expect(edit.marker(nearTimeline: 3.12, tolerance: 0.1)?.id == second.id)
+        #expect(edit.marker(nearTimeline: 3.01, tolerance: 0.1)?.id == first.id)
+        #expect(edit.marker(nearTimeline: 4.0, tolerance: 0.1) == nil)
+
+        // Toggling within tolerance removes the nearest marker and returns nil.
+        #expect(try edit.toggleMarker(atTimeline: 3.05, tolerance: 0.1) == nil)
+        #expect(edit.markers.map(\.id) == [second.id])
+    }
+
+    @Test func nudgeEnforcesSourceDurationWithoutATranscript() throws {
+        var edit = Edit(main: [Clip(id: ClipID(number: 1), source: source, sourceIn: 0, sourceOut: 9.5)])
+        let empty = TranscriptIndex([])
+        _ = try edit.nudge(.end, of: ClipID(number: 1), by: 0.4, transcripts: empty, sourceDuration: 10)
+        #expect(edit.main[0].playedRange.end.isClose(to: 9.9))
+        #expect(throws: EditError.nudgeOutsideRecording(ClipID(number: 1))) {
+            _ = try edit.nudge(.end, of: ClipID(number: 1), by: 0.5, transcripts: empty, sourceDuration: 10)
+        }
+    }
+
     // MARK: - Words
 
     @Test func aFixReplacesTheWords() throws {
@@ -424,7 +469,7 @@ import Testing
     @Test func editorStateIsSavedBesideTheEditWithoutHistory() throws {
         let folder = try ProjectFolder.create(at: try makeTemporaryFolder(), title: "State")
         #expect(try folder.loadEditorState() == nil)
-        let state = EditorState(playhead: 12.5, selection: .init(clips: [ClipID(number: 3)]), markIn: 10, markOut: 14, markers: [3], editRevision: 2, updatedAt: Date(timeIntervalSince1970: 100))
+        let state = EditorState(playhead: 12.5, selection: .init(clips: [ClipID(number: 3)]), markIn: 10, markOut: 14, editRevision: 2, updatedAt: Date(timeIntervalSince1970: 100))
         try folder.saveEditorState(state)
         #expect(try folder.loadEditorState() == state)
         #expect(state.markedRange == TimeRange(start: 10, end: 14))

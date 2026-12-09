@@ -88,7 +88,7 @@ final class EditorKeys {
         case .i where plain: model.mark(in: true)
         case .o where plain: model.mark(in: false)
         case .x where option: model.clearMarks()
-        case .m where plain: model.addMarker()
+        case .m where plain: model.toggleMarker()
         case .equals where command: model.zoom = TimelineZoom.clamped(model.zoom * 1.5)
         case .minus where command: model.zoom = TimelineZoom.clamped(model.zoom / 1.5)
         case .z where shift: model.fitRequest += 1

@@ -47,7 +47,7 @@ struct MixUpdateTests {
         let snapshot = try EditorSnapshot.load(folder)
         let inputs = snapshot.inputs
         let updated = try await CompositionBuilder.build(inputs, output: .landscape)
-        model.installMix(updated, snapshot: snapshot, dates: [], on: item)
+        model.installMix(updated, snapshot: snapshot, on: item)
         #expect(model.player.currentItem === item)
         #expect(model.edit?.main.first?.voiceLevel == -18)
         #expect(model.timeline?.clips.first?.clip.voiceLevel == -18, "The drawn and draggable line must use the level that is playing.")

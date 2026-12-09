@@ -18,6 +18,8 @@ public struct RecordedSource: Sendable, Equatable {
     public var clockOffset: TimeInterval = 0
     /// The screen log's name in `screen/`, once it's written (``ScreenLog``).
     public var screenLog: String?
+    /// Whether the recorded screen track already includes the system cursor. Nil when there is no screen track.
+    public var screenIncludesCursor: Bool?
     /// Tracks whose file couldn't be closed or read, so the take was saved without them.
     public var lostTracks: [SourceTrack.Kind] = []
     /// Buffers dropped because they didn't move time on from the one before, by track.
@@ -30,8 +32,15 @@ public struct RecordedSource: Sendable, Equatable {
         try folder.updateProject { project in
             // A take with both screen and camera was recorded for the format's layout (docs/decisions.md, 89).
             let hasCamera = tracks.contains { $0.kind == .camera }
-            var source = project.addSource(name: name, origin: .recorded, tracks: tracks, captureArea: captureArea,
-                                           layout: captureArea == nil || !hasCamera ? nil : format?.layout)
+            let hasScreen = tracks.contains { $0.kind == .screen }
+            var source = project.addSource(
+                name: name,
+                origin: .recorded,
+                tracks: tracks,
+                captureArea: captureArea,
+                layout: captureArea == nil || !hasCamera ? nil : format?.layout,
+                screenIncludesCursor: hasScreen ? (screenIncludesCursor ?? true) : nil
+            )
             if let index = project.sources.firstIndex(where: { $0.id == source.id }) {
                 source.screenLog = screenLog
                 let hasSound = source.track(.microphone) != nil || source.track(.systemAudio) != nil

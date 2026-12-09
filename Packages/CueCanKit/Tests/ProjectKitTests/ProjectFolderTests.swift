@@ -221,7 +221,9 @@ import Testing
             { $0.main[0].startNudge = .nan },
             { $0.main[0].startNudge = -($0.main[0].sourceIn + 1) },
             { $0.freezes.append(Freeze(id: FreezeID(number: 2), source: source, range: TimeRange(start: -1, end: 1))) },
-            { $0.overlays.append(Overlay(id: ClipID(number: 90), media: .source(source), over: .time(source: source, range: TimeRange(start: 2, end: 2)))) },
+            { $0.overlays.append(Overlay(id: OverlayID(number: 90), media: .source(source), over: .time(source: source, range: TimeRange(start: 2, end: 2)))) },
+            { $0.markers.append(Marker(id: MarkerID(number: 91), source: source, time: -1)) },
+            { $0.markers.append(Marker(id: MarkerID(number: 92), source: source, time: .nan)) },
             { $0.freezes.append(Freeze(id: FreezeID(number: 1), source: source, range: TimeRange(start: 3, end: 1))) },
         ]
         for change in unsound {
@@ -370,6 +372,43 @@ import Testing
         #expect(edit.revision == writers)
         #expect(edit.audio.loudnessTarget == -14 - Double(writers))
         #expect(try folder.history.entries().count == writers)
+    }
+
+    @Test func importingAnOverlayCopiesExternalFilesAndKeepsInProjectFilesRelative() throws {
+        let folder = try makeProject()
+        let outside = try makeTemporaryFolder().appending(path: "shot.png")
+        try Data([0x89, 0x50]).write(to: outside)
+
+        let first = try folder.importOverlayFile(from: outside)
+        #expect(first == .inProject("overlays/shot.png"))
+        #expect(FileManager.default.fileExists(atPath: first.url(relativeTo: folder.url).path(percentEncoded: false)))
+
+        let second = try folder.importOverlayFile(from: outside)
+        #expect(second == .inProject("overlays/shot-2.png"))
+
+        let inPlace = try folder.importOverlayFile(from: first.url(relativeTo: folder.url))
+        #expect(inPlace == first, "A file already in the project isn't copied again.")
+    }
+
+    @Test func duplicatingSkipsHiddenTransientDirectories() throws {
+        let folder = try makeProject()
+        let tempExport = folder.url.appending(path: ".export-inputs-1234", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: tempExport, withIntermediateDirectories: true)
+        try Data("audio".utf8).write(to: tempExport.appending(path: "mic.wav"))
+
+        let destination = try makeTemporaryFolder().appending(path: "Copy")
+        let copy = try folder.duplicate(to: destination, title: "Copy")
+        #expect(!FileManager.default.fileExists(atPath: copy.url.appending(path: ".export-inputs-1234").path(percentEncoded: false)))
+    }
+
+    @Test func transcriptChecksFormatVersion() throws {
+        let folder = try makeProject()
+        let source = try addSource(to: folder)
+        let transcriptURL = folder.transcriptURL(for: source)
+        try Data(#"{"formatVersion": 99}"#.utf8).write(to: transcriptURL)
+        #expect(throws: ProjectFolderError.newerFormat(transcriptURL, 99)) {
+            _ = try folder.loadTranscript(for: source)
+        }
     }
 }
 

@@ -16,6 +16,7 @@ Each recording is a plain folder in `~/Movies/CueCan`, named with its day and ti
   editor-state.json   the editor's playhead and selection
   recordings/         what was recorded, one folder per take
     screen.mov  camera.mov  mic.wav  system.m4a
+  overlays/           overlay images and videos copied into the project
   transcripts/        one per source: words and silences with ids and times
   audio/              the cleaned voice per mic source; can be made again
   proxies/            small copies for the preview; can be made again

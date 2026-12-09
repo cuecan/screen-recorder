@@ -27,7 +27,7 @@ public struct TimelineInteraction: Sendable {
         /// A clip's edge put at a source time. `rolling` when the Trim tool moved a join, so the neighbour's
         /// edge goes with it; otherwise only this clip changes.
         case trim(ClipID, ClipEdge, TimeInterval, rolling: Bool)
-        case moveOverlay(ClipID, TimeRange)
+        case moveOverlay(OverlayID, TimeRange)
         case stretchFreeze(FreezeID, TimeRange)
         /// A clip's voice level, in dB, from dragging its line (docs/decisions.md, 71).
         case setVoiceLevel(ClipID, Double)
@@ -90,7 +90,7 @@ public struct TimelineInteraction: Sendable {
         /// An edge being dragged. `rolls` when the Trim tool was pressed on a join that rolls: the join then
         /// follows the pointer either way, and `clip` and `edge` are whichever side is moving outward.
         case edge(clip: ClipID, edge: ClipEdge, source: SourceID, start: TimeInterval, rate: Double, x: Double, current: TimeInterval, snapped: Bool, rolls: Bool)
-        case overlay(id: ClipID, part: Part, range: TimeRange, x: Double, current: TimeRange)
+        case overlay(id: OverlayID, part: Part, range: TimeRange, x: Double, current: TimeRange)
         case freeze(id: FreezeID, edge: ClipEdge, range: TimeRange, rate: Double, x: Double, current: TimeRange)
         /// A clip's voice level line, dragged up or down, in dB.
         case level(clip: ClipID, start: Double, current: Double)
@@ -102,7 +102,7 @@ public struct TimelineInteraction: Sendable {
     /// What's under the pointer.
     public enum Hit: Equatable, Sendable {
         case ruler
-        case overlay(ClipID, Part)
+        case overlay(OverlayID, Part)
         case clip(ClipID, edge: ClipEdge?)
         case freeze(FreezeID, edge: ClipEdge?)
         /// A clip's voice level line in the audio lane.

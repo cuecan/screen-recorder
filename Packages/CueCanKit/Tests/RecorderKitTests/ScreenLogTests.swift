@@ -159,8 +159,9 @@ import ProjectKit
         #expect(abs(shifted[2].t - 2.0) < 0.0001, "A click before zero is dropped; a later one moves.")
         #expect(abs((shifted[3].end ?? 0) - 3.2) < 0.0001)
         let samples = try ScreenLog.read(ScreenLog.PointerSample.self, from: pointer)
-        #expect(samples.count == 1)
-        #expect(abs(samples[0].t - 0.7) < 0.0001)
+        #expect(samples.count == 2)
+        #expect(samples[0] == ScreenLog.PointerSample(t: 0, x: 0.1, y: 0.1), "The pointer position at zero is kept at zero.")
+        #expect(abs(samples[1].t - 0.7) < 0.0001)
     }
 
     @Test func aLineIsCompactSortedJSON() throws {

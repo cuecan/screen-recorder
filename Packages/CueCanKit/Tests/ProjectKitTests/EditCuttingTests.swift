@@ -298,7 +298,7 @@ import Testing
         let broll = try edit.placeOverlay(.source(SourceID(number: 9)), over: range(w(8), w(11)), sourceIn: 2, transcripts: transcripts)
         #expect(edit.overlays == [broll])
         #expect(broll.over == .words(range(w(8), w(11))))
-        #expect(broll.id == ClipID(number: 2), "B-roll clips share the clip id counter.")
+        #expect(broll.id == OverlayID(number: 2), "Overlays share the edit id counter.")
     }
 
     @Test func brollOverUnknownWordsIsRejected() throws {

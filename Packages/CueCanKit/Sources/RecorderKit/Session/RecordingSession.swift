@@ -304,6 +304,7 @@ public final class RecordingSession: @unchecked Sendable {
         var recorded = RecordedSource(name: name, tracks: placed.tracks, captureArea: sources.captureArea, droppedBuffers: dropped, micLostAt: lostAt)
         recorded.clockOffset = placed.origin
         recorded.lipSync = placed.lipSync
+        recorded.screenIncludesCursor = sources.screen?.showsCursor
         recorded.lostTracks = recovered.lost.map(\.kind)
         recorded.outOfOrderBuffers = encodedTracks
             .reduce(into: [:]) { counts, pair in if pair.writer.outOfOrder > 0 { counts[pair.kind] = pair.writer.outOfOrder } }

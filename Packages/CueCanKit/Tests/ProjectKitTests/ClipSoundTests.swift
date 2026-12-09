@@ -64,7 +64,7 @@ import Testing
     @Test func levelsRoundTripAndAreOnlyWrittenWhenSet() throws {
         var edit = try twoClips()
         try edit.setSound(ClipSoundChange(voiceLevel: -4.5, systemAudioLevel: -10), for: [edit.main[1].id])
-        edit.overlays.append(Overlay(id: ClipID(number: 9), media: .file(FileReference(path: "/tmp/a.mov"), isStill: false),
+        edit.overlays.append(Overlay(id: OverlayID(number: 9), media: .file(FileReference(path: "/tmp/a.mov"), isStill: false),
                                      over: .words(range(w(1), w(2))), isMuted: false, level: -8))
         let data = try JSONEncoder().encode(edit)
         let json = try #require(String(data: data, encoding: .utf8))

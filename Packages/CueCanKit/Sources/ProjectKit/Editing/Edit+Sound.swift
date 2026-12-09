@@ -38,7 +38,7 @@ extension Edit {
     }
 
     /// Sets the level of an overlay's own sound, in dB.
-    public mutating func setLevel(_ level: Double, forOverlay id: ClipID) throws(EditError) {
+    public mutating func setLevel(_ level: Double, forOverlay id: OverlayID) throws(EditError) {
         try updateOverlay(id) { $0.level = level }
     }
 }

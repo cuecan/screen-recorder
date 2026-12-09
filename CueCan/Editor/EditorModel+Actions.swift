@@ -50,8 +50,9 @@ extension EditorModel {
         let seconds = clip.speed.sourceOffset(forTimelineFrames: frames, frameDuration: frameDuration)
         var target: TimeInterval?
         let rolling = tool == .trim
+        let duration = sourceDuration(of: picked.clip)
         if change("Nudged the \(picked.edge.rawValue) of \(clip.id) by \(frames) \(abs(frames) == 1 ? "frame" : "frames")", { edit, transcripts in
-            _ = try edit.nudge(picked.edge, of: picked.clip, by: seconds, transcripts: transcripts, byHand: true, rolling: rolling)
+            _ = try edit.nudge(picked.edge, of: picked.clip, by: seconds, transcripts: transcripts, sourceDuration: duration, byHand: true, rolling: rolling)
             if let changed = edit.main.first(where: { $0.id == picked.clip }) {
                 target = picked.edge == .start ? changed.playedRange.start : changed.playedRange.end
             }
@@ -129,33 +130,54 @@ extension EditorModel {
 
     // MARK: - Overlays
 
-    /// Dropping or choosing a file: an overlay over the marked range, the selected words, or a few seconds
-    /// from the playhead (`place_broll`).
+    /// Dropping or choosing a file: copies it into `overlays/` off the main actor and places it over the
+    /// marked range, the selected words, or a few seconds from the playhead (`place_broll`).
     func addOverlay(_ url: URL, at time: TimeInterval? = nil) {
-        let media = Overlay.Media.file(at: url)
         let start = time ?? currentTime
         let range = time == nil ? (selectedRange ?? TimeRange(start: start, end: min(duration, start + 3))) : TimeRange(start: start, end: min(duration, start + 3))
         guard range.duration > 0.05 else { return NSSound.beep() }
-        var added: ClipID?
-        if change("Placed \(url.lastPathComponent)", { edit, _ in
-            added = try edit.placeOverlay(media, overTimeline: range, placement: .inScreensPlace).id
-        }), let added {
-            selection = .overlays([added])
+        let folder = folder
+        Task { [weak self] in
+            let imported = await Task.detached { Result { try Overlay.Media.importingFile(at: url, into: folder) } }.value
+            guard let self else { return }
+            switch imported {
+            case .success(let media):
+                var added: OverlayID?
+                if self.change("Placed \(url.lastPathComponent)", { edit, _ in
+                    added = try edit.placeOverlay(media, overTimeline: range, placement: .inScreensPlace).id
+                }), let added {
+                    self.selection = .overlays([added])
+                }
+            case .failure(let error):
+                self.problem = error.localizedDescription
+                NSSound.beep()
+            }
         }
     }
 
     /// Dragging an overlay, or one of its ends, over other time (`place_broll`).
-    func moveOverlay(_ id: ClipID, to range: TimeRange) {
+    func moveOverlay(_ id: OverlayID, to range: TimeRange) {
         guard range.duration > 0.05 else { return }
         change("Moved \(id)") { edit, _ in try edit.moveOverlay(id, overTimeline: range) }
     }
 
-    func updateOverlay(_ id: ClipID, _ reason: String, _ body: @escaping (inout Overlay) -> Void) {
+    func updateOverlay(_ id: OverlayID, _ reason: String, _ body: @escaping (inout Overlay) -> Void) {
         change(reason) { edit, _ in try edit.updateOverlay(id, body) }
     }
 
-    func replaceOverlay(_ id: ClipID, with url: URL) {
-        updateOverlay(id, "Replaced \(id)") { $0.media = .file(at: url) }
+    func replaceOverlay(_ id: OverlayID, with url: URL) {
+        let folder = folder
+        Task { [weak self] in
+            let imported = await Task.detached { Result { try Overlay.Media.importingFile(at: url, into: folder) } }.value
+            guard let self else { return }
+            switch imported {
+            case .success(let media):
+                self.updateOverlay(id, "Replaced \(id)") { $0.media = media }
+            case .failure(let error):
+                self.problem = error.localizedDescription
+                NSSound.beep()
+            }
+        }
     }
 
     // MARK: - Words
@@ -233,7 +255,7 @@ extension EditorModel {
     }
 
     /// Sets the level of an overlay's own sound, in dB.
-    func setLevel(_ level: Double, forOverlay id: ClipID) {
+    func setLevel(_ level: Double, forOverlay id: OverlayID) {
         change("\(id) sound \(SoundLevel.label(level))") { edit, _ in try edit.setLevel(level, forOverlay: id) }
     }
 
@@ -282,9 +304,26 @@ extension EditorModel {
         markOut = nil
     }
 
-    func addMarker() {
-        if !markers.contains(where: { abs($0 - currentTime) < 0.01 }) { markers.append(currentTime) }
-        markers.sort()
+    func marker(near time: TimeInterval, tolerance: TimeInterval) -> Marker? {
+        edit?.marker(nearTimeline: time, tolerance: tolerance)
+    }
+
+    /// M: removes the marker near the playhead, or places a new one there.
+    func toggleMarker() {
+        let time = currentTime
+        if let existing = marker(near: time, tolerance: 0.1) {
+            removeMarker(existing.id)
+        } else {
+            change("Added marker at \(clock(time))") { edit, _ in
+                _ = try edit.addMarker(atTimeline: time)
+            }
+        }
+    }
+
+    func removeMarker(_ id: MarkerID) {
+        change("Removed marker \(id)") { edit, _ in
+            try edit.removeMarker(id)
+        }
     }
 
     /// "1:02:15", minutes, seconds and frames at the edit's frame rate, as the transport shows the playhead.

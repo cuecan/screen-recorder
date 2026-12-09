@@ -116,7 +116,8 @@ final class EditorModel {
     @ObservationIgnored private var clipPicking = ClipPicking()
     var markIn: TimeInterval? { didSet { scheduleStateSave() } }
     var markOut: TimeInterval? { didSet { scheduleStateSave() } }
-    var markers: [TimeInterval] = [] { didSet { scheduleStateSave() } }
+    /// Source-time markers from `edit.json`, projected onto the current timeline.
+    var markers: [TimeInterval] { edit?.markerPositions.map(\.time) ?? [] }
     /// The timeline's zoom, in points per second.
     var zoom: Double = 40
     var zoomExponent: Double {
@@ -148,8 +149,13 @@ final class EditorModel {
     /// The framing popover's source for each camera, kept while the editor is open.
     @ObservationIgnored private var framingSources: [SourceID: EditorFramingSource] = [:]
     @ObservationIgnored private(set) var frameDuration: TimeInterval = 1.0 / 30
-    @ObservationIgnored private var watchedRevision: Int?
-    @ObservationIgnored private var watchedFiles: [Date?] = []
+    private struct FileStamp: Equatable, Sendable {
+        let modified: Date?
+        let size: UInt64?
+        let inode: UInt64?
+    }
+
+    @ObservationIgnored private var watchedFiles: [FileStamp] = []
     @ObservationIgnored private var stateSave: Task<Void, Never>?
     /// How many pixels tall the previews are on screen, and the scale the current preview was built at, so
     /// it's built as sharp as the display shows it (a 5K display shows a 540-pixel preview stretched 2×).
@@ -232,7 +238,6 @@ final class EditorModel {
         if let state = try? folder.loadEditorState() {
             markIn = state.markIn
             markOut = state.markOut
-            markers = state.markers
             currentTime = state.playhead
             shownShape = state.shape
         }
@@ -243,7 +248,17 @@ final class EditorModel {
     /// Reloads whenever the edit or the project changes on disk, until cancelled.
     func watch() async {
         defer {
-            cancelFix(); rescale?.cancel(); posterTask?.cancel(); previewLoad.cancel(); pause(); seeking.cancel()
+            // Where the editor was goes to disk now: a save still waiting would never run once this ends.
+            stateSave?.cancel(); stateSave = nil
+            if seeking.active == nil, player.currentTime().seconds.isFinite, player.currentItem != nil {
+                currentTime = player.currentTime().seconds
+            }
+            player.pause(); playback.pause()
+            if edit != nil, FileManager.default.fileExists(atPath: folder.projectFileURL.path(percentEncoded: false)) {
+                saveState()
+            }
+            cancelFix(); rescale?.cancel(); posterTask?.cancel(); previewLoad.cancel()
+            seeking.cancel()
             framingPreview.cancel()
             loudnessTask?.cancel()
             for read in waveformReads.values { read.task.cancel() }
@@ -253,19 +268,25 @@ final class EditorModel {
             Task { await renderer.clear() }
         }
         await reload()
-        var tick = 0
+        let folder = folder
+        var nextDiskCheck = ContinuousClock.now + .milliseconds(500)
         while !Task.isCancelled {
+            // A short tick even when idle, so the playhead moves as soon as playback starts. The tick reads
+            // only the player's clock; the disk is looked at every half second, below.
             do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
-            let seconds = player.currentTime().seconds
-            if seconds.isFinite, seeking.active == nil, isPlaying || player.rate != 0 { currentTime = seconds }
+            if isPlaying || player.rate != 0 {
+                let seconds = player.currentTime().seconds
+                if seconds.isFinite, seeking.active == nil { currentTime = seconds }
+            }
             if isPlaying, !isPreparing, seeking.active == nil, player.timeControlStatus == .paused {
                 playback.pause()
                 scheduleStateSave()
             }
-            tick += 1
-            if tick.isMultiple(of: 10) {
-                let revision = try? folder.loadEdit().revision
-                if revision != watchedRevision || fileDates() != watchedFiles { await reload() }
+            if ContinuousClock.now >= nextDiskCheck {
+                nextDiskCheck = ContinuousClock.now + .milliseconds(500)
+                let stamps = await Task.detached { Self.fileStamps(in: folder) }.value
+                guard !Task.isCancelled else { return }
+                if stamps != watchedFiles { await reload() }
             }
         }
     }
@@ -284,7 +305,6 @@ final class EditorModel {
 
     private func reloadFromDisk() async {
         loudnessTask?.cancel()
-        let dates = fileDates()
         // A later reload wins: this one stops as soon as it sees another has started.
         let reload = UUID()
         reloadRequest = reload
@@ -293,25 +313,26 @@ final class EditorModel {
         // The project is read once, and the three ways of applying it share that reading. Reading it for
         // each would decode the edit's whole history each time, holding the project's lock against the next
         // change. While a mic is cleaned again, the preview keeps its last cleaned voice (docs/decisions.md, 71).
-        let loaded = await Task.detached { Result { try EditorSnapshot.load(folder) } }.value
+        let (stamps, loaded) = await Task.detached {
+            (Self.fileStamps(in: folder), Result { try EditorSnapshot.load(folder) })
+        }.value
         guard reloadRequest == reload, !Task.isCancelled else { return }
         switch loaded {
         case .success(let snapshot):
-            if applyFramingOnly(snapshot, dates: dates) { return }
-            if await applyMixOnly(snapshot, reload: reload, dates: dates) { return }
+            if applyFramingOnly(snapshot, stamps: stamps) { return }
+            if await applyMixOnly(snapshot, reload: reload, stamps: stamps) { return }
             posterTask?.cancel()
-            await rebuild(snapshot, request: previewLoad.begin(), dates: dates)
+            await rebuild(snapshot, request: previewLoad.begin(), stamps: stamps)
         case .failure(let error):
             posterTask?.cancel()
             let request = previewLoad.begin()
-            watchedRevision = try? folder.loadEdit().revision
-            watchedFiles = dates
+            watchedFiles = stamps
             failPreview(error, request: request)
         }
     }
 
     /// Framing changes only the drawing instructions. Keep the same playing item, audio and clock.
-    private func applyFramingOnly(_ snapshot: EditorSnapshot, dates: [Date?]) -> Bool {
+    private func applyFramingOnly(_ snapshot: EditorSnapshot, stamps: [FileStamp]) -> Bool {
         guard let previous = playingInputs, let item = player.currentItem, let built = rawComposition,
               case .ready = previewLoad.state else { return false }
         let inputs = snapshot.inputs
@@ -322,7 +343,7 @@ final class EditorModel {
         previousEdit.revision = inputs.edit.revision
         let needsRedraw = inputs.edit != previousEdit
         let redrawn = needsRedraw ? built.reframed(using: inputs) : built
-        apply(snapshot, dates: dates)
+        apply(snapshot, stamps: stamps)
         timeline = redrawn.timeline
         rawComposition = redrawn
         playingInputs = inputs
@@ -376,7 +397,7 @@ final class EditorModel {
     /// A change to levels, or to Cleanup and Voice before the new voice is ready, changes only the mix: the
     /// playing item takes the new mix in place, so playback carries on without the picture flickering. False
     /// when the change needs a new composition.
-    private func applyMixOnly(_ snapshot: EditorSnapshot, reload: UUID, dates: [Date?]) async -> Bool {
+    private func applyMixOnly(_ snapshot: EditorSnapshot, reload: UUID, stamps: [FileStamp]) async -> Bool {
         guard normalizedAudio == nil, let previous = playingInputs, let previousBuilt = rawComposition,
               let item = player.currentItem, case .ready = previewLoad.state,
               // Switching output needs new picture instructions even when the edit's audio is unchanged.
@@ -389,15 +410,19 @@ final class EditorModel {
         else { return false }
         // A newer load, or a newer item, wins.
         guard mixRequest == reload, player.currentItem === item, case .ready = previewLoad.state, !Task.isCancelled else { return true }
-        installMix(built, snapshot: snapshot, dates: dates, on: item)
+        installMix(built, snapshot: snapshot, stamps: stamps, on: item)
         return true
     }
 
     /// Publishes the new edit and its timeline together while preserving the playing item.
     /// Hit testing and the level line read the timeline's clips, not just the edit's clips.
-    func installMix(_ built: BuiltComposition, snapshot: EditorSnapshot, dates: [Date?], on item: AVPlayerItem) {
+    func installMix(_ built: BuiltComposition, snapshot: EditorSnapshot, on item: AVPlayerItem) {
+        installMix(built, snapshot: snapshot, stamps: Self.fileStamps(in: folder), on: item)
+    }
+
+    private func installMix(_ built: BuiltComposition, snapshot: EditorSnapshot, stamps: [FileStamp], on item: AVPlayerItem) {
         let inputs = snapshot.inputs
-        apply(snapshot, dates: dates)
+        apply(snapshot, stamps: stamps)
         timeline = built.timeline
         item.audioMix = built.audioMix
         playingInputs = inputs
@@ -451,7 +476,7 @@ final class EditorModel {
     }
 
     /// Publishes the files and the preview from the same load, so timeline actions use matching times.
-    private func apply(_ snapshot: EditorSnapshot, dates: [Date?]) {
+    private func apply(_ snapshot: EditorSnapshot, stamps: [FileStamp]) {
         let inputs = snapshot.inputs
         project = inputs.project
         edit = inputs.edit
@@ -459,8 +484,7 @@ final class EditorModel {
         spellings = inputs.spellings
         history = snapshot.history
         canRedo = snapshot.canRedo
-        watchedRevision = inputs.edit.revision
-        watchedFiles = dates
+        watchedFiles = stamps
         pruneSelection()
         loadScreenAndSound(inputs.project, primaryAudio: inputs.primaryAudio)
         if smoothCutsReady != Set(inputs.smoothJoinBridges.keys) { smoothCutsReady = Set(inputs.smoothJoinBridges.keys) }
@@ -478,11 +502,18 @@ final class EditorModel {
         readingVersion += 1
     }
 
-    /// When `project.json`, the cleaned voices, the smoothed cuts' seams, the transcripts and the screen's
-    /// reading last changed.
-    private func fileDates() -> [Date?] {
-        [folder.projectFileURL, folder.editFileURL, folder.url(for: .audio), folder.bridgesURL, folder.url(for: .transcripts), folder.url(for: .screen)].map { url in
-            try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+    /// When `project.json`, `edit.json`, the cleaned voices, the smoothed cuts' seams, the transcripts and
+    /// the screen's reading last changed. Checked off the main actor; inode + modification date catches
+    /// atomic rewrites without re-decoding `edit.json` while idle.
+    nonisolated private static func fileStamps(in folder: ProjectFolder) -> [FileStamp] {
+        let urls = [folder.projectFileURL, folder.editFileURL, folder.url(for: .audio), folder.bridgesURL, folder.url(for: .transcripts), folder.url(for: .screen)]
+        return urls.map { url in
+            let attributes = try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))
+            return FileStamp(
+                modified: attributes?[.modificationDate] as? Date,
+                size: (attributes?[.size] as? NSNumber)?.uint64Value,
+                inode: (attributes?[.systemFileNumber] as? NSNumber)?.uint64Value
+            )
         }
     }
 
@@ -523,7 +554,7 @@ final class EditorModel {
         waveformReads[source] = (url, offset, request, task)
     }
 
-    private func rebuild(_ snapshot: EditorSnapshot, request: UUID, dates: [Date?]) async {
+    private func rebuild(_ snapshot: EditorSnapshot, request: UUID, stamps: [FileStamp]) async {
         let inputs = snapshot.inputs
         do {
             // One shape at a time: the one the editor shows, if the take is made for it.
@@ -533,7 +564,7 @@ final class EditorModel {
             let built = try await CompositionBuilder.build(inputs, outputs: outputs, scale: scale)
             guard previewLoad.contains(request), !Task.isCancelled else { return }
             let posterComposition = try? built.copyForReading()
-            apply(snapshot, dates: dates)
+            apply(snapshot, stamps: stamps)
             // The panels hold the frame they show until the new item has one, then the new poster replaces it.
             timeline = built.timeline
             panels = built.panels
@@ -559,7 +590,7 @@ final class EditorModel {
             }
         } catch RenderError.emptyEdit {
             guard previewLoad.contains(request), !Task.isCancelled else { return }
-            apply(snapshot, dates: dates)
+            apply(snapshot, stamps: stamps)
             previewLoad.finish(request, outcome: .empty)
             timeline = nil
             panels = []
@@ -580,8 +611,8 @@ final class EditorModel {
         } catch {
             guard previewLoad.contains(request), !Task.isCancelled else { return }
             // Publish the attempted edit even when its media fails, so Undo and History can recover it.
-            // Remember its revision too: don't repeatedly rebuild unchanged missing media every 500 ms.
-            apply(snapshot, dates: dates)
+            // Remember its file stamps too: don't repeatedly rebuild unchanged missing media every 500 ms.
+            apply(snapshot, stamps: stamps)
             failPreview(error, request: request)
         }
     }
@@ -797,7 +828,6 @@ final class EditorModel {
             selection: selection.persisted,
             markIn: markIn,
             markOut: markOut,
-            markers: markers,
             shape: shownShape,
             editRevision: edit?.revision ?? 0
         )

@@ -50,11 +50,11 @@ struct RequestValidationTests {
     @Test func overlayOperationsAreMutuallyExclusive() {
         for arguments: [String: Value] in [
             ["remove": true],
-            ["overlay_id": "c_1", "remove": true, "muted": false],
+            ["overlay_id": "o_1", "remove": true, "muted": false],
             ["source_id": "src_1", "file": "/tmp/any", "start_time": 0, "end_time": 1],
-            ["overlay_id": "c_1", "start_word_id": "w_1", "start_time": 0, "end_time": 1],
-            ["overlay_id": "c_1", "source_in": -1],
-            ["overlay_id": "c_1"],
+            ["overlay_id": "o_1", "start_word_id": "w_1", "start_time": 0, "end_time": 1],
+            ["overlay_id": "o_1", "source_in": -1],
+            ["overlay_id": "o_1"],
         ] {
             #expect(throws: ToolError.self) { try OverlayRequest(ToolArguments(arguments)) }
         }

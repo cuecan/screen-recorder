@@ -301,5 +301,36 @@ import Testing
         // Written only when on.
         let json = String(decoding: data, as: UTF8.self)
         #expect(json.components(separatedBy: "\"captions\":true").count == 2)
+        // Untouched defaults are not expanded into two full CaptionStyle trees.
+        #expect(!json.contains("AvenirNext-Heavy"))
+        #expect(json.contains("\"preset\":\"Pop\""))
+    }
+
+    @Test func captionOverridesMergeAndSurviveRoundTripWithoutFreezingCatalogDefaults() throws {
+        var edit = Edit()
+        // Default edit omits captions completely.
+        let defaultJSON = String(decoding: try ProjectJSON.encoder.encode(edit), as: UTF8.self)
+        #expect(!defaultJSON.contains("\"captions\""))
+
+        try edit.captions.changeStyle(with: Data(##"{"spoken": {"fill": "#00FF66"}, "lettering": {"shadow": null}}"##.utf8))
+        try edit.captions.changeStyle(with: Data(##"{"words": {"atOnce": 2}}"##.utf8))
+        let data = try ProjectJSON.encoder.encode(edit)
+        let json = String(decoding: data, as: UTF8.self)
+        #expect(json.contains("\"styleOverrides\""))
+        #expect(!json.contains("AvenirNext-Heavy"), "Only overridden keys are stored.")
+
+        let decoded = try ProjectJSON.decoder.decode(Edit.self, from: data)
+        #expect(decoded == edit)
+        #expect(decoded.captions[.landscape].style.spoken.fill == "#00FF66")
+        #expect(decoded.captions[.vertical].style.spoken.fill == "#00FF66")
+        #expect(decoded.captions[.landscape].style.words.atOnce == 2)
+        #expect(decoded.captions[.landscape].style.lettering.shadow == nil)
+        #expect(decoded.captions[.landscape].style.lettering.font == "AvenirNext-Heavy")
+
+        // Choosing a preset replaces prior overrides.
+        let switched = edit.captions.setStyle(named: "Highlight")
+        #expect(switched)
+        #expect(edit.captions.styleOverrides == nil)
+        #expect(edit.captions[.landscape].style == .highlight(for: .landscape))
     }
 }

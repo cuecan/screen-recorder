@@ -38,6 +38,21 @@ struct EditorRangeTests {
         #expect(hold.range == TimeRange(start: 0, end: 10))
     }
 
+    @Test func toggleMarkerAddsAndRemovesAtThePlayhead() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder.url) }
+        let model = EditorModel(folder: folder)
+        model.loadForPreview()
+        model.seek(to: 3.5)
+        model.toggleMarker()
+        let added = try #require(folder.loadEdit().markers.first)
+        #expect(abs(added.time - 3.5) < 0.001)
+        // Reloading the preview model picks up the marker; pressing M again near it removes it.
+        model.loadForPreview(playhead: 3.52)
+        model.toggleMarker()
+        #expect(try folder.loadEdit().markers.isEmpty)
+    }
+
     private func makeFolder() throws -> ProjectFolder {
         let url = FileManager.default.temporaryDirectory.appending(path: "cuecan-editor-range-\(UUID().uuidString)")
         let folder = try ProjectFolder.create(at: url, title: "Range interaction regression")

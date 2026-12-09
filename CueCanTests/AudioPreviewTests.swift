@@ -189,6 +189,22 @@ struct AudioPreviewTests {
         }
     }
 
+    @Test func closingAnEditorSavesTheLastPlayheadImmediately() async throws {
+        let fixture = try await Fixture()
+        defer { fixture.remove() }
+        let model = EditorModel(folder: fixture.folder)
+        model.player.isMuted = true
+        let watcher = Task { await model.watch() }
+        try await wait { !model.isPreparing && model.timeline != nil }
+        let target = min(0.5, max(0, model.duration / 2))
+        model.seek(to: target)
+        // Cancel immediately without waiting for the 300 ms debounced state save.
+        watcher.cancel()
+        await watcher.value
+        let saved = try #require(try fixture.folder.loadEditorState())
+        #expect(abs(saved.playhead - target) < 0.05)
+    }
+
     private func openThenClose(_ folder: ProjectFolder, mode: Int) async throws -> WeakModel {
         let model = EditorModel(folder: folder)
         model.player.isMuted = true

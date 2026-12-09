@@ -34,7 +34,7 @@ import Testing
         #expect(look.shared.inset == .large && look.clip == ClipLook(cameraSide: .flipped))
     }
 
-    @Test func aLookStartsWithShadowsAndALitEdgeAndTheyAreWrittenOnlyWhenOn() throws {
+    @Test func aLookStartsWithShadowsAndALitEdgeAndAddOnsAreAlwaysWrittenExplicitly() throws {
         let encoder = JSONEncoder()
         #expect(EditLook().addOns == [.shadows, .litEdge] && OutputLook().addOns == [.shadows, .litEdge])
         #expect(OutputLook.AddOn.allCases == [.shadows, .litEdge], "The spike's other five are gone.")
@@ -42,10 +42,13 @@ import Testing
         // In the add-ons' own order, so the file doesn't change from one save to the next.
         #expect(starting.contains(#""addOns":["shadows","litEdge"]"#) && !starting.contains("backdrop"))
         #expect(try JSONDecoder().decode(EditLook.self, from: Data(starting.utf8)) == EditLook())
-        // With both off, nothing is written, and that reads back as both off.
+        // With both off, an explicit empty array is written so it stays distinct from an omitted key.
         let bare = try #require(String(data: try encoder.encode(EditLook(addOns: [])), encoding: .utf8))
-        #expect(!bare.contains("addOns"))
+        #expect(bare.contains(#""addOns":[]"#))
         #expect(try JSONDecoder().decode(EditLook.self, from: Data(bare.utf8)).addOns.isEmpty)
+        // Omitting addOns decodes to the starting defaults.
+        let omitted = try JSONDecoder().decode(EditLook.self, from: Data(##"{"inset":"medium","rounded":true,"background":"#000000","mirror":false}"##.utf8))
+        #expect(omitted.addOns == OutputLook.AddOn.starting)
         // One that was removed doesn't read.
         let old = starting.replacingOccurrences(of: #""litEdge""#, with: #""trace""#)
         #expect(throws: (any Error).self) { try JSONDecoder().decode(EditLook.self, from: Data(old.utf8)) }

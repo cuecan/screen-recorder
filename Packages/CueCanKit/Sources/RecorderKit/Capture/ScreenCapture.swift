@@ -24,11 +24,14 @@ public final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate, @u
     public var onStop: (@Sendable (String) -> Void)?
 
     public let capturesSystemAudio: Bool
+    /// Whether ScreenCaptureKit drew the system cursor into the captured screen frames.
+    public let showsCursor: Bool
     /// The area's size in pixels.
     public let pixelSize: CGSize
 
-    private init(stream: SCStream?, capturesSystemAudio: Bool, pixelSize: CGSize) {
+    private init(stream: SCStream?, capturesSystemAudio: Bool, showsCursor: Bool, pixelSize: CGSize) {
         self.capturesSystemAudio = capturesSystemAudio
+        self.showsCursor = showsCursor
         self.pixelSize = pixelSize
         super.init()
     }
@@ -46,7 +49,7 @@ public final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate, @u
     /// - Parameters:
     ///   - displayID: The display the area is on.
     ///   - area: The area in the display's own points, from its top left (``AreaGeometry/sourceRect(for:onDisplay:)``).
-    public static func make(displayID: CGDirectDisplayID, area: CGRect, capturesSystemAudio: Bool) async throws -> ScreenCapture {
+    public static func make(displayID: CGDirectDisplayID, area: CGRect, capturesSystemAudio: Bool, showsCursor: Bool = true) async throws -> ScreenCapture {
         let content: SCShareableContent
         do {
             content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -69,14 +72,14 @@ public final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate, @u
         configuration.height = Int((area.height * scale).rounded())
         configuration.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(frameRate))
         configuration.queueDepth = 6
-        configuration.showsCursor = true
+        configuration.showsCursor = showsCursor
         configuration.colorSpaceName = CGColorSpace.sRGB
         configuration.capturesAudio = capturesSystemAudio
         configuration.excludesCurrentProcessAudio = true
         configuration.sampleRate = 48_000
         configuration.channelCount = 1
 
-        let capture = ScreenCapture(stream: nil, capturesSystemAudio: capturesSystemAudio, pixelSize: CGSize(width: configuration.width, height: configuration.height))
+        let capture = ScreenCapture(stream: nil, capturesSystemAudio: capturesSystemAudio, showsCursor: showsCursor, pixelSize: CGSize(width: configuration.width, height: configuration.height))
         let stream = SCStream(filter: filter, configuration: configuration, delegate: capture)
         try stream.addStreamOutput(capture, type: .screen, sampleHandlerQueue: capture.videoQueue)
         if capturesSystemAudio {

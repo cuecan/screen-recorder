@@ -10,7 +10,7 @@ public struct Overlay: Codable, Equatable, Sendable, Identifiable {
     public enum Media: Equatable, Hashable, Sendable {
         /// Another source in the project, such as B-roll footage.
         case source(SourceID)
-        /// A file on disk, referenced where it is: a still image, or a video.
+        /// A file copied into the project's `overlays/` folder (or referenced on disk): a still image or a video.
         case file(FileReference, isStill: Bool)
     }
 
@@ -32,7 +32,7 @@ public struct Overlay: Codable, Equatable, Sendable, Identifiable {
         case time(source: SourceID, range: TimeRange)
     }
 
-    public let id: ClipID
+    public let id: OverlayID
     public var media: Media
     /// Where a video starts playing, in its own time.
     public var sourceIn: TimeInterval
@@ -43,7 +43,7 @@ public struct Overlay: Codable, Equatable, Sendable, Identifiable {
     /// The level of a video's own sound in the mix, in dB (``SoundLevel``, docs/decisions.md, 71).
     public var level: Double { didSet { level = SoundLevel.clamped(level) } }
 
-    public init(id: ClipID, media: Media, sourceIn: TimeInterval = 0, over: Anchor, placement: Placement = .coversFrame, isMuted: Bool = true, level: Double = 0) {
+    public init(id: OverlayID, media: Media, sourceIn: TimeInterval = 0, over: Anchor, placement: Placement = .coversFrame, isMuted: Bool = true, level: Double = 0) {
         self.id = id
         self.media = media
         self.sourceIn = max(0, sourceIn)
@@ -70,8 +70,7 @@ public struct Overlay: Codable, Equatable, Sendable, Identifiable {
         }
     }
 
-    // Encoded flat: {"id":"c_9","file":"/Users/…/shot.png","still":true,"over":{…},"placement":"inScreensPlace"}.
-    // Earlier edits' B-roll, {"id","source","sourceIn","over"}, reads as an overlay covering the frame, muted.
+    // Encoded flat: {"id":"o_9","file":"overlays/shot.png","still":true,"over":{…},"placement":"inScreensPlace"}.
     private enum CodingKeys: String, CodingKey {
         case id, source, file, still, sourceIn, over, overTime, placement, muted, level
     }
@@ -84,11 +83,11 @@ public struct Overlay: Codable, Equatable, Sendable, Identifiable {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(ClipID.self, forKey: .id)
+        id = try container.decode(OverlayID.self, forKey: .id)
         if let source = try container.decodeIfPresent(SourceID.self, forKey: .source) {
             media = .source(source)
-        } else if let path = try container.decodeIfPresent(String.self, forKey: .file) {
-            media = .file(FileReference(path: path), isStill: try container.decodeIfPresent(Bool.self, forKey: .still) ?? false)
+        } else if let file = try container.decodeIfPresent(FileReference.self, forKey: .file) {
+            media = .file(file, isStill: try container.decodeIfPresent(Bool.self, forKey: .still) ?? false)
         } else {
             throw DecodingError.keyNotFound(CodingKeys.file, .init(codingPath: container.codingPath, debugDescription: "An overlay needs a source or a file."))
         }
@@ -115,7 +114,7 @@ public struct Overlay: Codable, Equatable, Sendable, Identifiable {
         case .source(let source):
             try container.encode(source, forKey: .source)
         case .file(let file, let still):
-            try container.encode(file.path, forKey: .file)
+            try container.encode(file, forKey: .file)
             if still { try container.encode(true, forKey: .still) }
         }
         if sourceIn != 0 { try container.encode(sourceIn, forKey: .sourceIn) }
@@ -136,5 +135,11 @@ extension Overlay.Media {
     /// A file overlay, still or video by its extension.
     public static func file(at url: URL) -> Self {
         .file(.external(url), isStill: stillExtensions.contains(url.pathExtension.lowercased()))
+    }
+
+    /// Imports an overlay file into the project's `overlays/` folder so the project stays self-contained.
+    public static func importingFile(at url: URL, into folder: ProjectFolder) throws(ProjectFolderError) -> Self {
+        let reference = try folder.importOverlayFile(from: url)
+        return .file(reference, isStill: stillExtensions.contains(url.pathExtension.lowercased()))
     }
 }

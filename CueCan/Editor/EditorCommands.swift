@@ -68,7 +68,11 @@ struct TimelineActions: View {
             item("Mark Out", "o", []) { model.mark(in: false) }
             item("Clear In and Out", "x", .option) { model.clearMarks() }
                 .disabled(model.markIn == nil && model.markOut == nil)
-            item("Add marker", "m", []) { model.addMarker() }
+            if let marker = model.marker(near: model.currentTime, tolerance: 0.1) {
+                item("Remove marker", "m", []) { model.removeMarker(marker.id) }
+            } else {
+                item("Add marker", "m", []) { model.toggleMarker() }
+            }
             Divider()
             item("Fit timeline", "z", .shift) { model.fitRequest += 1 }
         }

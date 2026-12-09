@@ -65,6 +65,7 @@ struct ExpiredProjectView: View {
             .background(.background)
         }
         .navigationTitle(model.project?.title ?? model.folder.url.lastPathComponent)
+        .navigationSubtitle(ExpiredBeta.title)
         .toolbar {
             ToolbarItem {
                 Button("Export…", systemImage: "square.and.arrow.up") {

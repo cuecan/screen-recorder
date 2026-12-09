@@ -179,10 +179,15 @@ struct TimelineView: View {
         .onDrop(of: [.fileURL], isTargeted: nil) { providers, location in
             dropFiles(providers, at: contentPoint(location))
         }
-        // Right-clicking a cut offers to smooth it (docs/decisions.md, 102). The pointer is where the menu opens.
+        // Right-clicking a cut offers to smooth it (docs/decisions.md, 102); right-clicking a marker offers to remove it.
         .contextMenu {
-            if let hover, let clip = model.cut(near: time(hover.x), tolerance: 6 / model.zoom) {
-                SmoothCutButton(model: model, clip: clip)
+            if let hover {
+                if let clip = model.cut(near: time(hover.x), tolerance: 6 / model.zoom) {
+                    SmoothCutButton(model: model, clip: clip)
+                }
+                if let marker = model.marker(near: time(hover.x), tolerance: 8 / model.zoom) {
+                    Button("Remove marker") { model.removeMarker(marker.id) }
+                }
             }
         }
         .accessibilityElement(children: .contain)

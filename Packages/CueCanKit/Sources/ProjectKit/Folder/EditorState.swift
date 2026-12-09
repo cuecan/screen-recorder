@@ -12,13 +12,13 @@ public struct EditorState: Codable, Equatable, Sendable {
         /// Main-track clips.
         public var clips: [ClipID]
         /// Overlays.
-        public var overlays: [ClipID]
+        public var overlays: [OverlayID]
         /// A freeze's band.
         public var freezes: [FreezeID]
         /// A run of words in the words lane.
         public var words: ItemRange?
 
-        public init(clips: [ClipID] = [], overlays: [ClipID] = [], freezes: [FreezeID] = [], words: ItemRange? = nil) {
+        public init(clips: [ClipID] = [], overlays: [OverlayID] = [], freezes: [FreezeID] = [], words: ItemRange? = nil) {
             self.clips = clips
             self.overlays = overlays
             self.freezes = freezes
@@ -36,8 +36,6 @@ public struct EditorState: Codable, Equatable, Sendable {
     /// A range marked with I and O, on the edited timeline.
     public var markIn: TimeInterval?
     public var markOut: TimeInterval?
-    /// Markers added with M, on the edited timeline.
-    public var markers: [TimeInterval]
     /// Which shape the editor shows, for a take made for both: the 16:9 video or the 9:16 Short
     /// (docs/decisions.md, 77). Nil is the format's first. It's what the sidebar's thumbnail shows too.
     public var shape: OutputShape?
@@ -50,7 +48,6 @@ public struct EditorState: Codable, Equatable, Sendable {
         selection: Selection = Selection(),
         markIn: TimeInterval? = nil,
         markOut: TimeInterval? = nil,
-        markers: [TimeInterval] = [],
         shape: OutputShape? = nil,
         editRevision: Int = 0,
         updatedAt: Date = .now
@@ -59,7 +56,6 @@ public struct EditorState: Codable, Equatable, Sendable {
         self.selection = selection
         self.markIn = markIn
         self.markOut = markOut
-        self.markers = markers
         self.shape = shape
         self.editRevision = editRevision
         self.updatedAt = updatedAt

@@ -58,7 +58,7 @@ struct EditSummary: Encodable {
     }
 
     struct OverlaySummary: Encodable {
-        var id: ClipID
+        var id: OverlayID
         var shows: String
         var placement: Overlay.Placement
         /// The words or the source time it sits over.
@@ -81,6 +81,33 @@ struct EditSummary: Encodable {
         var timeline: [[Double]]
     }
 
+    struct MarkerSummary: Encodable {
+        var id: MarkerID
+        var source: SourceID
+        var sourceTime: Double
+        var label: String?
+        /// Where it shows on the timeline.
+        var timeline: [Double]
+    }
+
+    struct CaptionsSummary: Encodable {
+        var preset: String
+        var style: PerOutput<CaptionStyle>
+        var styleOverrides: [String: JSONValue]?
+        var timing: CaptionTiming
+        var emphasis: [WordID]
+        var lineBreaks: [WordID]
+
+        init(_ captions: Captions) {
+            preset = captions.preset
+            style = captions.style
+            styleOverrides = captions.styleOverrides
+            timing = captions.timing
+            emphasis = captions.emphasis
+            lineBreaks = captions.lineBreaks
+        }
+    }
+
     struct Change: Encodable {
         var number: Int
         var author: EditAuthor
@@ -95,13 +122,14 @@ struct EditSummary: Encodable {
     /// What every clip shares, in both shapes, the inset included; each clip has its own camera side.
     var look: EditLook
     /// Animated captions (docs/decisions.md, 80), when any are on or any words are emphasised or break a line.
-    var captions: Captions?
+    var captions: CaptionsSummary?
     /// How each source's camera is framed, by kind of slot, for the sources with a framed slot. A slot not
     /// listed is centred, except fullScreen, which follows Side by side's.
     var camera: [SourceID: CameraFramings]?
     var clips: [ClipSummary]
     var overlays: [OverlaySummary]
     var freezes: [FreezeSummary]
+    var markers: [MarkerSummary]?
     /// The latest changes, newest last. Undo to before one with `undo` and its number.
     var changes: [Change]?
 
@@ -112,7 +140,7 @@ struct EditSummary: Encodable {
         format = project.effectiveFormat.label
         outputs = project.effectiveFormat.outputs
         look = edit.look
-        captions = edit.showsCaptions || !edit.captions.emphasis.isEmpty || !edit.captions.lineBreaks.isEmpty ? edit.captions : nil
+        captions = edit.showsCaptions || !edit.captions.emphasis.isEmpty || !edit.captions.lineBreaks.isEmpty ? CaptionsSummary(edit.captions) : nil
         camera = edit.camera.isEmpty ? nil : edit.camera
         clips = timeline.clips.map { placed in
             let clip = placed.clip
@@ -175,6 +203,15 @@ struct EditSummary: Encodable {
                 sourceEnd: Self.rounded(freeze.range.end),
                 holdsFrameAt: Self.rounded(freeze.frame),
                 timeline: edit.timelinePieces(of: freeze.range, in: freeze.source).map { [Self.rounded($0.timeline.start), Self.rounded($0.timeline.end)] }
+            )
+        }
+        markers = edit.markers.isEmpty ? nil : edit.markers.map { marker in
+            MarkerSummary(
+                id: marker.id,
+                source: marker.source,
+                sourceTime: Self.rounded(marker.time),
+                label: marker.label,
+                timeline: edit.timelineTimes(of: marker).map(Self.rounded)
             )
         }
         changes = history.map { entries in

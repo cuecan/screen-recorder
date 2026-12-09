@@ -134,8 +134,8 @@ public struct OutputLook: Codable, Equatable, Sendable {
     /// The base look behind the tiles: the plain colour, or one of the fixed looks (a spike:
     /// docs/decisions.md, 81). Written only when it isn't plain.
     public var backdrop: Backdrop
-    /// What's added to the look (81): shadows and a lit edge, both on to start with. Written only when there's
-    /// something, so a file without it has neither.
+    /// What's added to the look (81): shadows and a lit edge, both on to start with. Always written explicitly
+    /// (including `[]`), so an omitted key means the starting defaults rather than everything off.
     public var addOns: Set<AddOn>
     public var cameraSide: CameraSide
     /// Flips the camera's picture left to right, so the creator faces what they're showing.
@@ -186,20 +186,21 @@ public struct OutputLook: Codable, Equatable, Sendable {
             rounded: try container.decode(Bool.self, forKey: .rounded),
             background: color,
             backdrop: try container.decodeIfPresent(Backdrop.self, forKey: .backdrop) ?? .plain,
-            addOns: Set(try container.decodeIfPresent([AddOn].self, forKey: .addOns) ?? []),
+            addOns: (try container.decodeIfPresent([AddOn].self, forKey: .addOns)).map(Set.init) ?? AddOn.starting,
             cameraSide: try container.decode(CameraSide.self, forKey: .cameraSide),
             mirror: try container.decode(Bool.self, forKey: .mirror)
         )
     }
 
-    /// `backdrop` and `addOns` are written only when they're set.
+    /// `backdrop` is written only when it isn't plain; `addOns` is always written explicitly so `[]` stays
+    /// distinct from an omitted key.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(inset, forKey: .inset)
         try container.encode(rounded, forKey: .rounded)
         try container.encode(background, forKey: .background)
         if backdrop != .plain { try container.encode(backdrop, forKey: .backdrop) }
-        if !addOns.isEmpty { try container.encode(addOns.sorted(), forKey: .addOns) }
+        try container.encode(addOns.sorted(), forKey: .addOns)
         try container.encode(cameraSide, forKey: .cameraSide)
         try container.encode(mirror, forKey: .mirror)
     }
@@ -262,8 +263,8 @@ public struct EditLook: Codable, Equatable, Sendable {
     /// The base look behind the tiles: the plain colour, or one of the fixed looks (a spike:
     /// docs/decisions.md, 81). Written only when it isn't plain.
     public var backdrop: OutputLook.Backdrop
-    /// What's added to the look (81): shadows and a lit edge, both on to start with. Written only when there's
-    /// something, so a file without it has neither.
+    /// What's added to the look (81): shadows and a lit edge, both on to start with. Always written explicitly
+    /// (including `[]`), so an omitted key means the starting defaults rather than everything off.
     public var addOns: Set<OutputLook.AddOn>
     /// Flips the camera's picture left to right, so the creator faces what they're showing.
     public var mirror: Bool
@@ -286,11 +287,14 @@ public struct EditLook: Codable, Equatable, Sendable {
         guard OutputLook.normalizedColor(color) != nil else {
             throw DecodingError.dataCorruptedError(forKey: .background, in: container, debugDescription: "A background is a colour like #1E1E20, not “\(color)”.")
         }
-        self.init(inset: try container.decode(OutputLook.Inset.self, forKey: .inset),
-                  rounded: try container.decode(Bool.self, forKey: .rounded), background: color,
-                  backdrop: try container.decodeIfPresent(OutputLook.Backdrop.self, forKey: .backdrop) ?? .plain,
-                  addOns: Set(try container.decodeIfPresent([OutputLook.AddOn].self, forKey: .addOns) ?? []),
-                  mirror: try container.decode(Bool.self, forKey: .mirror))
+        self.init(
+            inset: try container.decode(OutputLook.Inset.self, forKey: .inset),
+            rounded: try container.decode(Bool.self, forKey: .rounded),
+            background: color,
+            backdrop: try container.decodeIfPresent(OutputLook.Backdrop.self, forKey: .backdrop) ?? .plain,
+            addOns: (try container.decodeIfPresent([OutputLook.AddOn].self, forKey: .addOns)).map(Set.init) ?? OutputLook.AddOn.starting,
+            mirror: try container.decode(Bool.self, forKey: .mirror)
+        )
     }
 
     /// Whether the inset, the corners and Mirror are as a first take starts: what the editor's Appearance
@@ -334,7 +338,7 @@ public struct EditLook: Codable, Equatable, Sendable {
         try container.encode(rounded, forKey: .rounded)
         try container.encode(background, forKey: .background)
         if backdrop != .plain { try container.encode(backdrop, forKey: .backdrop) }
-        if !addOns.isEmpty { try container.encode(addOns.sorted(), forKey: .addOns) }
+        try container.encode(addOns.sorted(), forKey: .addOns)
         try container.encode(mirror, forKey: .mirror)
     }
 }

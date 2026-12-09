@@ -155,17 +155,27 @@ public enum ScreenLog {
     }
 
     /// Rewrites a log written on the recording's clock into source time: every time moves by `offset`.
-    /// Clicks, drags and scrolls before source time zero are dropped; the area, and the last app, window and
-    /// cursor before it, are what's on screen at zero, so they're kept there. Written atomically, so the log
-    /// is never left half-written.
+    /// Clicks, drags and scrolls before source time zero are dropped; the area, and the last app, window,
+    /// cursor and pointer position before it, are what's on screen at zero, so they're kept there. Written
+    /// atomically, so the log is never left half-written.
     public static func shift(eventsAt events: URL, pointerAt pointer: URL, by offset: TimeInterval) throws {
         try write(shifted(try read(Event.self, from: events), by: offset), to: events)
         if FileManager.default.fileExists(atPath: pointer.path(percentEncoded: false)) {
-            let shiftedPointer = try read(PointerSample.self, from: pointer)
-                .map { PointerSample(t: $0.t + offset, x: $0.x, y: $0.y) }
-                .filter { $0.t >= 0 }
+            let shiftedPointer = shiftedPointer(try read(PointerSample.self, from: pointer), by: offset)
             try write(shiftedPointer, to: pointer)
         }
+    }
+
+    /// Pointer samples moved into source time, keeping the last sample before zero clamped to `t = 0` so
+    /// a stationary pointer still has a known starting position for rendered cursors.
+    public static func shiftedPointer(_ samples: [PointerSample], by offset: TimeInterval) -> [PointerSample] {
+        let moved = samples.map { PointerSample(t: $0.t + offset, x: $0.x, y: $0.y) }
+        let atOrAfter = moved.filter { $0.t >= 0 }
+        if atOrAfter.first?.t == 0 { return atOrAfter }
+        if let before = moved.last(where: { $0.t < 0 }) {
+            return [PointerSample(t: 0, x: before.x, y: before.y)] + atOrAfter
+        }
+        return atOrAfter
     }
 
     /// Events moved into source time, as ``shift(eventsAt:pointerAt:by:)`` writes them.

@@ -63,8 +63,13 @@ struct GetEditorStateTool: EditorTool {
         if let words = selection.words {
             lines.append("Selected words \(words)")
         }
-        if !state.markers.isEmpty {
-            lines.append("Markers: " + state.markers.map { String(format: "%.2f s", $0) }.joined(separator: ", "))
+        let markerTimes = edit.markerPositions
+        if !markerTimes.isEmpty {
+            let described = markerTimes.map { item in
+                let time = String(format: "%.2f s", item.time)
+                return item.marker.label.map { "\(time) (\($0))" } ?? time
+            }
+            lines.append("Markers: " + described.joined(separator: ", "))
         }
         return ToolOutput(text: lines.joined(separator: "\n"))
     }

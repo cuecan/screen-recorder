@@ -9,12 +9,12 @@ import Foundation
 /// `history/` first.
 public struct Edit: Codable, Equatable, Sendable {
     /// The format version of `edit.json`. Bump it on any incompatible change.
-    public static let currentFormatVersion = 14
+    public static let currentFormatVersion = 15
 
     public var formatVersion: Int
     /// Goes up by one on every saved change. The app watches it to know when to rebuild the preview.
     public var revision: Int
-    /// The next number for a clip id (`c_<n>`).
+    /// The next number for a clip, overlay, freeze or marker id.
     public var nextClipNumber: Int
     /// The main track, in playback order.
     public var main: [Clip]
@@ -22,6 +22,8 @@ public struct Edit: Codable, Equatable, Sendable {
     public var overlays: [Overlay]
     /// Where the picture holds on one frame (docs/decisions.md, 59).
     public var freezes: [Freeze]
+    /// Source-time markers (M in the editor), which follow cuts and are covered by Undo.
+    public var markers: [Marker]
     /// Fixes to the transcript, laid over it in order: each replaces a run of words (docs/decisions.md, 69).
     public var fixes: [WordFix]
     /// What every clip shares, in both shapes: rounded corners, the background and mirroring. Each clip sets
@@ -38,6 +40,7 @@ public struct Edit: Codable, Equatable, Sendable {
         main: [Clip] = [],
         overlays: [Overlay] = [],
         freezes: [Freeze] = [],
+        markers: [Marker] = [],
         fixes: [WordFix] = [],
         look: EditLook = EditLook(),
         audio: AudioSettings = AudioSettings(),
@@ -50,12 +53,49 @@ public struct Edit: Codable, Equatable, Sendable {
         self.main = main
         self.overlays = overlays
         self.freezes = freezes
+        self.markers = markers
         self.fixes = fixes
         self.look = look
         self.audio = audio
         self.captions = captions
         self.camera = camera
         self.nextClipNumber = highestNumber + 1
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case formatVersion, revision, nextClipNumber, main, overlays, freezes, markers, fixes, look, audio, captions, camera
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        formatVersion = try container.decode(Int.self, forKey: .formatVersion)
+        revision = try container.decode(Int.self, forKey: .revision)
+        nextClipNumber = try container.decode(Int.self, forKey: .nextClipNumber)
+        main = try container.decode([Clip].self, forKey: .main)
+        overlays = try container.decode([Overlay].self, forKey: .overlays)
+        freezes = try container.decode([Freeze].self, forKey: .freezes)
+        markers = try container.decodeIfPresent([Marker].self, forKey: .markers) ?? []
+        fixes = try container.decode([WordFix].self, forKey: .fixes)
+        look = try container.decode(EditLook.self, forKey: .look)
+        audio = try container.decode(AudioSettings.self, forKey: .audio)
+        captions = try container.decodeIfPresent(Captions.self, forKey: .captions) ?? Captions()
+        camera = try container.decode([SourceID: CameraFramings].self, forKey: .camera)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(formatVersion, forKey: .formatVersion)
+        try container.encode(revision, forKey: .revision)
+        try container.encode(nextClipNumber, forKey: .nextClipNumber)
+        try container.encode(main, forKey: .main)
+        try container.encode(overlays, forKey: .overlays)
+        try container.encode(freezes, forKey: .freezes)
+        if !markers.isEmpty { try container.encode(markers, forKey: .markers) }
+        try container.encode(fixes, forKey: .fixes)
+        try container.encode(look, forKey: .look)
+        try container.encode(audio, forKey: .audio)
+        if captions != Captions() { try container.encode(captions, forKey: .captions) }
+        try container.encode(camera, forKey: .camera)
     }
 
     /// The look a clip is drawn with, in either shape: its own camera side over what the edit shares.
@@ -93,26 +133,41 @@ public struct Edit: Codable, Equatable, Sendable {
         camera[source] = framings.isEmpty ? nil : framings
     }
 
-    /// The highest number any clip, overlay or freeze id uses. They share one counter.
+    /// The highest number any clip, overlay, freeze or marker id uses. They share one counter.
     private var highestNumber: Int {
-        max(main.map(\.id.number).max() ?? 0, overlays.map(\.id.number).max() ?? 0, freezes.map(\.id.number).max() ?? 0)
+        max(
+            main.map(\.id.number).max() ?? 0,
+            overlays.map(\.id.number).max() ?? 0,
+            freezes.map(\.id.number).max() ?? 0,
+            markers.map(\.id.number).max() ?? 0
+        )
     }
 
-    /// Takes the next number for a clip, overlay or freeze id.
+    /// Takes the next number for a clip, overlay, freeze or marker id.
     private mutating func makeNumber() -> Int {
         nextClipNumber = max(nextClipNumber, highestNumber + 1)
         defer { nextClipNumber += 1 }
         return nextClipNumber
     }
 
-    /// Takes the next clip id, for a clip or an overlay.
+    /// Takes the next clip id.
     public mutating func makeClipID() -> ClipID {
         ClipID(number: makeNumber())
+    }
+
+    /// Takes the next overlay id.
+    public mutating func makeOverlayID() -> OverlayID {
+        OverlayID(number: makeNumber())
     }
 
     /// Takes the next freeze id.
     public mutating func makeFreezeID() -> FreezeID {
         FreezeID(number: makeNumber())
+    }
+
+    /// Takes the next marker id.
+    public mutating func makeMarkerID() -> MarkerID {
+        MarkerID(number: makeNumber())
     }
 
     /// The edit's length: the main track's clips back to back.

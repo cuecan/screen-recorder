@@ -5,9 +5,11 @@ import Foundation
 /// folder is a copy of the original's, which on an APFS volume shares the recordings' data until one side
 /// changes, and they never do. Each project stays a plain folder that can be moved or put in the Trash alone.
 extension ProjectFolder {
-    /// What a copy starts without: the original's lock and unfinished change, and its exports, which were made
-    /// from the original's edit.
-    static let notDuplicated: Set<String> = [lockFileName, pendingMutationFileName, Folder.exports.rawValue]
+    /// What a copy starts without: the original's exports (made from the original's edit) and any hidden
+    /// transient files/directories such as `.lock`, `.pending-mutation.json`, `.export-inputs-*`, and `.DS_Store`.
+    static func shouldDuplicate(entryName name: String) -> Bool {
+        !name.hasPrefix(".") && name != Folder.exports.rawValue && name != Self.projectFileName
+    }
 
     /// Copies the project into a new folder at `destination`, which must not exist yet, as a project of its
     /// own: a new id, `title`, and the original's id in ``Project/copyOf``. The edit, its history, the
@@ -23,7 +25,7 @@ extension ProjectFolder {
                 try fileManager.createDirectory(at: copy.url, withIntermediateDirectories: true)
                 // project.json last: it's the marker that a project is whole.
                 let names = try fileManager.contentsOfDirectory(atPath: url.path(percentEncoded: false))
-                for name in names where !Self.notDuplicated.contains(name) && name != Self.projectFileName {
+                for name in names where Self.shouldDuplicate(entryName: name) {
                     try fileManager.copyItem(at: url.appending(path: name), to: copy.url.appending(path: name))
                 }
                 for subfolder in Folder.allCases {

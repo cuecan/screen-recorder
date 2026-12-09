@@ -18,8 +18,9 @@ public enum EditError: Error, Equatable, Sendable, LocalizedError {
     case splitTooCloseToEdge(TimeInterval, ClipID)
     case edgeOutsideRecording(ClipID)
     case edgeLeavesTooLittle(ClipID)
-    case unknownOverlay(ClipID)
+    case unknownOverlay(OverlayID)
     case unknownFreeze(FreezeID)
+    case unknownMarker(MarkerID)
     case invalidTimeRange(TimeRange)
     case noScreenOrCamera
     case wordsNotWords(ItemRange)
@@ -64,6 +65,8 @@ public enum EditError: Error, Equatable, Sendable, LocalizedError {
             "There's no overlay \(id) in the edit."
         case .unknownFreeze(let id):
             "There's no freeze \(id) in the edit."
+        case .unknownMarker(let id):
+            "There's no marker \(id) in the edit."
         case .invalidTimeRange(let range):
             "A time range has to end after it starts, and \(range) doesn't."
         case .noScreenOrCamera:

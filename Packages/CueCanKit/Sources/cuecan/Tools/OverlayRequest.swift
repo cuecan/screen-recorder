@@ -14,12 +14,12 @@ enum OverlayRequest {
         let sourceIn: Double?
     }
     case create(media: Overlay.Media, target: Target, placement: Overlay.Placement, muted: Bool, sourceIn: Double)
-    case update(ClipID, Changes)
-    case remove(ClipID)
+    case update(OverlayID, Changes)
+    case remove(OverlayID)
 
     init(_ arguments: ToolArguments) throws {
         let id = try arguments.optionalString("overlay_id").map { text in
-            guard let id = ClipID(text) else { throw ToolError.invalidID(text, expected: "an overlay id like c_9") }
+            guard let id = OverlayID(text) else { throw ToolError.invalidID(text, expected: "an overlay id like o_9") }
             return id
         }
         if try arguments.optionalBool("remove") == true {

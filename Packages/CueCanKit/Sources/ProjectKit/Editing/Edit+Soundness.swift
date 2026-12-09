@@ -29,9 +29,11 @@ extension Edit {
             }
             if freeze.range.start < -Self.sliver { return "freeze \(freeze.id) would start before its recording does." }
         }
-        for output in OutputShape.allCases {
-            if let problem = captions[output].style.problem { return "the caption style can't be drawn. \(problem)" }
+        for marker in markers {
+            guard marker.time.isFinite else { return "marker \(marker.id) has a time that isn't a number." }
+            if marker.time < -Self.sliver { return "marker \(marker.id) sits before its recording starts." }
         }
+        if let problem = captions.problem { return "the caption style can't be drawn. \(problem)" }
         return nil
     }
 }

@@ -33,8 +33,7 @@ final class AppModel {
     var betaExpiry: BetaExpiry? { Self.builtOn.flatMap { BetaExpiry(builtOn: $0) } }
 
     /// The day the release was tagged, from its Info.plist. A Debug build can be given one to try the ending,
-    /// with the `betaBuiltOn` default: set it from Xcode's debugger or Terminal.app, since a sandboxed
-    /// agent shell can write somewhere the app doesn't read (the `cuecan-run-app` skill).
+    /// with the `betaBuiltOn` default (the `cuecan-run-app` skill says how to set it).
     private static var builtOn: String? {
         #if DEBUG
         if let tried = UserDefaults.standard.string(forKey: "betaBuiltOn") { return tried }
@@ -129,8 +128,8 @@ final class AppModel {
     /// shares the recordings' data on disk, so it costs almost no space.
     func duplicate(_ url: URL) {
         guard !refreshBetaExpiry() else { return }
-        // Processing is still writing the take's transcript and cleaned voice: copy it once it's whole.
-        guard processing.activity[url] == nil else {
+        // Processing or export is still using this take's files: copy it once it finishes.
+        guard processing.activity[url] == nil, exports.activity(for: url) == nil else {
             showBackgroundTasks()
             return
         }

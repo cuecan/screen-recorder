@@ -39,6 +39,10 @@ public struct Source: Codable, Equatable, Sendable, Identifiable {
     /// file, so nothing applies it again; it's kept to show what the take was saved with. Nil for a take
     /// without both a camera and sound.
     public var lipSync: TimeInterval?
+    /// Whether the recorded screen track already has the system cursor drawn into its frames.
+    /// `true` when ScreenCaptureKit captured the cursor, `false` when captured without a cursor so the
+    /// compositor renders one from `screenLog`, and `nil` for sources without a screen track.
+    public var screenIncludesCursor: Bool?
 
     public init(
         id: SourceID,
@@ -48,7 +52,10 @@ public struct Source: Codable, Equatable, Sendable, Identifiable {
         sync: SourceSync? = nil,
         captureArea: CaptureArea? = nil,
         layout: TakeLayout? = nil,
-        transcriptFile: String? = nil
+        transcriptFile: String? = nil,
+        screenLog: String? = nil,
+        lipSync: TimeInterval? = nil,
+        screenIncludesCursor: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -58,6 +65,9 @@ public struct Source: Codable, Equatable, Sendable, Identifiable {
         self.captureArea = captureArea
         self.layout = layout
         self.transcriptFile = transcriptFile
+        self.screenLog = screenLog
+        self.lipSync = lipSync
+        self.screenIncludesCursor = screenIncludesCursor
     }
 
     /// The source's length: from source time zero to where its shortest picture or voice track ends, so

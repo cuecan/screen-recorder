@@ -6,7 +6,7 @@ import Foundation
 /// Sources never change once they're transcribed, apart from their sync offset, which can be nudged.
 public struct Project: Codable, Equatable, Sendable {
     /// The format version of `project.json`. Bump it on any incompatible change.
-    public static let currentFormatVersion = 3
+    public static let currentFormatVersion = 4
 
     public var formatVersion: Int
     /// A stable identity for the project, so it can be recognized after the folder is renamed or moved.
@@ -62,7 +62,8 @@ public struct Project: Codable, Equatable, Sendable {
         tracks: [SourceTrack],
         sync: SourceSync? = nil,
         captureArea: CaptureArea? = nil,
-        layout: TakeLayout? = nil
+        layout: TakeLayout? = nil,
+        screenIncludesCursor: Bool? = nil
     ) -> Source {
         let source = Source(
             id: SourceID(number: nextSourceNumber),
@@ -71,7 +72,8 @@ public struct Project: Codable, Equatable, Sendable {
             tracks: tracks,
             sync: sync,
             captureArea: captureArea,
-            layout: layout
+            layout: layout,
+            screenIncludesCursor: screenIncludesCursor
         )
         nextSourceNumber += 1
         sources.append(source)

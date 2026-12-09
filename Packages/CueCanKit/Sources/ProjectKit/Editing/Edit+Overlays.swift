@@ -15,7 +15,7 @@ extension Edit {
     ) throws(EditError) -> Overlay {
         let transcript = try transcripts.transcript(containing: range)
         _ = try CutPointSnapper(transcript: transcript).indices(of: range)
-        let overlay = Overlay(id: makeClipID(), media: media, sourceIn: sourceIn, over: .words(range), placement: placement, isMuted: muted)
+        let overlay = Overlay(id: makeOverlayID(), media: media, sourceIn: sourceIn, over: .words(range), placement: placement, isMuted: muted)
         overlays.append(overlay)
         return overlay
     }
@@ -31,7 +31,7 @@ extension Edit {
         sourceIn: TimeInterval = 0,
         muted: Bool = true
     ) throws(EditError) -> Overlay {
-        let overlay = Overlay(id: makeClipID(), media: media, sourceIn: sourceIn, over: try anchor(forTimeline: range), placement: placement, isMuted: muted)
+        let overlay = Overlay(id: makeOverlayID(), media: media, sourceIn: sourceIn, over: try anchor(forTimeline: range), placement: placement, isMuted: muted)
         overlays.append(overlay)
         return overlay
     }
@@ -47,7 +47,7 @@ extension Edit {
     }
 
     /// Moves or stretches an overlay over other words.
-    public mutating func moveOverlay(_ id: ClipID, over range: ItemRange, transcripts: TranscriptIndex) throws(EditError) {
+    public mutating func moveOverlay(_ id: OverlayID, over range: ItemRange, transcripts: TranscriptIndex) throws(EditError) {
         guard let index = overlays.firstIndex(where: { $0.id == id }) else { throw .unknownOverlay(id) }
         let transcript = try transcripts.transcript(containing: range)
         _ = try CutPointSnapper(transcript: transcript).indices(of: range)
@@ -55,18 +55,18 @@ extension Edit {
     }
 
     /// Moves or stretches an overlay over another stretch of the timeline.
-    public mutating func moveOverlay(_ id: ClipID, overTimeline range: TimeRange) throws(EditError) {
+    public mutating func moveOverlay(_ id: OverlayID, overTimeline range: TimeRange) throws(EditError) {
         guard let index = overlays.firstIndex(where: { $0.id == id }) else { throw .unknownOverlay(id) }
         overlays[index].over = try anchor(forTimeline: range)
     }
 
     /// Changes an overlay in place: where it sits, its sound, what it shows.
-    public mutating func updateOverlay(_ id: ClipID, _ change: (inout Overlay) -> Void) throws(EditError) {
+    public mutating func updateOverlay(_ id: OverlayID, _ change: (inout Overlay) -> Void) throws(EditError) {
         guard let index = overlays.firstIndex(where: { $0.id == id }) else { throw .unknownOverlay(id) }
         change(&overlays[index])
     }
 
-    public mutating func removeOverlay(_ id: ClipID) throws(EditError) {
+    public mutating func removeOverlay(_ id: OverlayID) throws(EditError) {
         guard overlays.contains(where: { $0.id == id }) else { throw .unknownOverlay(id) }
         overlays.removeAll { $0.id == id }
     }

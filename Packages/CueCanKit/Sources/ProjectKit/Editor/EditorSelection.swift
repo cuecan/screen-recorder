@@ -6,7 +6,7 @@ public enum EditorSelection: Equatable, Sendable {
     case none
     case clips(Set<ClipID>)
     case clipEdge(clip: ClipID, edge: ClipEdge)
-    case overlays(Set<ClipID>)
+    case overlays(Set<OverlayID>)
     case freeze(FreezeID)
     case words(ItemRange)
 
@@ -17,7 +17,7 @@ public enum EditorSelection: Equatable, Sendable {
         default: []
         }
     }
-    public var overlayIDs: Set<ClipID> { if case .overlays(let ids) = self { ids } else { [] } }
+    public var overlayIDs: Set<OverlayID> { if case .overlays(let ids) = self { ids } else { [] } }
     public var freezeID: FreezeID? { if case .freeze(let id) = self { id } else { nil } }
     public var wordRange: ItemRange? { if case .words(let range) = self { range } else { nil } }
     public var edge: (clip: ClipID, edge: ClipEdge)? {

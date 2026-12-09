@@ -14,6 +14,7 @@ extension Edit {
     ///
     /// - Parameters:
     ///   - seconds: In source time. Positive moves the edge later, negative earlier.
+    ///   - sourceDuration: The clip's recording length, so nudges stay inside the recording even without a transcript.
     ///   - byHand: Marks the edge as placed by hand, so broad passes leave it alone.
     ///   - rolling: Whether an edge nudged outward at a join that rolls takes the neighbour's with it
     ///     (``setEdge(_:of:to:sourceDuration:byHand:rolling:)``).
@@ -23,6 +24,7 @@ extension Edit {
         of clipID: ClipID,
         by seconds: TimeInterval,
         transcripts: TranscriptIndex,
+        sourceDuration: TimeInterval? = nil,
         byHand: Bool = false,
         rolling: Bool = true
     ) throws(EditError) -> NudgeResult {
@@ -46,7 +48,8 @@ extension Edit {
         let played = clip.playedRange
         guard played.duration >= Self.minimumClipDuration else { throw .nudgeLeavesTooLittle(clipID) }
         let transcript = transcripts[clip.source]
-        guard played.start >= 0, played.end <= (transcript?.audioDuration ?? .infinity) else {
+        let maxEnd = min(transcript?.audioDuration ?? .infinity, (sourceDuration ?? .infinity) + 0.001)
+        guard played.start >= 0, played.end <= maxEnd else {
             throw .nudgeOutsideRecording(clipID)
         }
         // At a join that rolls, the neighbour follows an edge nudged into it.
