@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import Foundation
 
 /// Files that sit beside the transcripts and the mic recordings: vocabulary spellings and cleaned voices.

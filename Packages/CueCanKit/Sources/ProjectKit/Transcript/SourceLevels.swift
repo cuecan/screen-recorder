@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import Foundation
 
 /// What the silence detector measured on a source's main audio (docs/decisions.md, 40 and 75): each short

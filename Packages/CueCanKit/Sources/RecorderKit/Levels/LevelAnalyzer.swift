@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import Foundation
 
 /// Cuts a stream of samples into windows of a fixed length and measures each one's peak and RMS.

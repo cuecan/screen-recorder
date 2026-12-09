@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import Foundation
 
 /// How animated captions look and move, as data (docs/decisions.md, 80). The renderer has one way of drawing

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 /// The shared source-picker menu: available sources, followed by an explicit choice of none.
 enum SourceMenu {
     static func entries<Source: Identifiable>(

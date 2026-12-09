@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import Foundation
 
 /// A level of sound in decibels of gain: a clip's voice or system audio, or an overlay's own sound

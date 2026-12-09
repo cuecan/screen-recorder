@@ -82,6 +82,8 @@ cd screen-recorder
 open CueCan.xcodeproj        # Xcode 27; select your own signing team, then Run
 ```
 
+Debug builds work straight from Xcode. For Release builds (or Smooth cut), run `scripts/build-cuecan-ml.sh` first to build the MLX helper (requires Xcode's Metal Toolchain).
+
 To run the package tests:
 
 ```sh
@@ -94,7 +96,7 @@ Most of the logic lives in the Swift package at `Packages/CueCanKit`, with a thi
 
 CueCan is [source-available](LICENSE). The code is public so you (or your agent) can inspect it and verify that your recordings and data never leave your Mac.
 
-Official signed and notarized beta builds are free for everyone, including companies. Each beta build records for 30 days, and updates are free.
+Official signed and notarized beta builds are free for everyone, including companies. Each beta build records and edits for 30 days from its release date (after that, existing projects stay playable and exportable), and updates are free.
 
 At 1.0, official builds will be a one-time purchase with no subscription. Buying the binary skips the Xcode build setup, includes automatic updates, and directly supports ongoing development.
 

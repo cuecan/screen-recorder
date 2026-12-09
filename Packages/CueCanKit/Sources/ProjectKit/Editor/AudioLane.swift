@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import Foundation
 
 /// The timeline's audio lane, in the lane's own points (docs/decisions.md, 71 and 74): the voice's waveform

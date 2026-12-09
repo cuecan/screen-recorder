@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 /// What CueCan puts on screen when it opens.
 ///
 /// It's a recorder first, so it opens ready to record: the recording setup, with Projects one close away.

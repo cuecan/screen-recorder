@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 /// A source in `project.json`: one recording or one imported file, such as `src_1`.
 public struct SourceID: PrefixedID {
     public static let prefix = "src"

@@ -21,6 +21,7 @@ The exact versions are in `Packages/CueCanKit/Package.resolved`.
 | Project | Used for | License |
 | --- | --- | --- |
 | [MLX](https://github.com/ml-explore/mlx) and [MLX Swift](https://github.com/ml-explore/mlx-swift) | Running the model on the Mac's GPU | MIT |
+| [swift-numerics](https://github.com/apple/swift-numerics) | Used by MLX Swift | Apache-2.0 |
 | [F5-TTS](https://github.com/SWivid/F5-TTS) | The model's design, followed in CueCan's own Swift code | MIT |
 | [f5-tts-swift](https://github.com/lucasnewman/f5-tts-swift) | The MLX version of F5-TTS and Vocos that CueCan's code adapts | MIT |
 | [Vocos](https://github.com/gemelo-ai/vocos) | Turning the model's output into sound, in CueCan's own Swift code | MIT |

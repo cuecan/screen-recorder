@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 /// Tracks offline rendering as progressing, retrying, or finished. A framework that repeatedly returns
 /// no frames must fail rather than spin forever. The retry limit is a guard, not an audio-quality setting:
 /// with ``retryDelay`` between tries, the default gives up after about 0.6 s with no audio.

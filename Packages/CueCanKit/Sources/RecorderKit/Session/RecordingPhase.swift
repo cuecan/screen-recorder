@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 /// The recording lifecycle as presented by both the floating panel and the menu bar.
 /// Resource ownership stays with the recorder's associated-value state.
 public enum RecordingPhase: Equatable, Sendable, CaseIterable {

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import SwiftUI
 
 /// A direct spatial control for a static crop centre. The axes stay in recorded-image coordinates,

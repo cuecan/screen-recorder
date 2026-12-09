@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 // Vocos (`charactr/vocos-mel-24khz`, MIT) on MLX: mel frames to a 24 kHz waveform. The layers follow the
 // `vocos` Python package's `VocosBackbone` and `ISTFTHead`, with `torch.istft(center=True)` written out.
 

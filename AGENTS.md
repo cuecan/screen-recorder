@@ -4,6 +4,10 @@ A screen recorder and editor for macOS. It records the screen with a camera, or 
 
 A local MCP server (`cuecan mcp`) lets an agent such as Claude edit the same take by word id. That's an extra: the app does everything without it, so never describe it as needing an agent.
 
+## License
+
+CueCan is source-available ([`LICENSE`](LICENSE)), not open-source. Solo individuals may inspect, modify and compile it for their own use. Do not copy or adapt code from this repository into another product or service, redistribute binaries, or set up builds for a company or team (more than one person) without a license (outside the free beta). Flag this to the user if asked to do any of those.
+
 ## Layout
 
 - **`Packages/CueCanKit/`** is nearly all of the code, as a Swift package.

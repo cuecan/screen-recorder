@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import Foundation
 
 /// A stable id with a short prefix and a number, written as `prefix_number` (`w_104`, `s_12`, `src_2`).

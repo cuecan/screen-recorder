@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import Foundation
 
 /// A kind of camera slot in the layouts, each framed on its own (docs/decisions.md, 52; docs/ui.md, R8):

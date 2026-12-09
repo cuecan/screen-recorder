@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import Foundation
 
 /// What a pass making smoothed cuts' seams did (`cuecan --machine smooth-joins`; docs/decisions.md, 102).

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import Foundation
 
 /// A feed-forward, peak-sensing compressor: above the threshold, every `ratio` dB in gives 1 dB out.

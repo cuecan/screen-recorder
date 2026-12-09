@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 // The standard F5-TTS v1 Base character table (`data/Emilia_ZH_EN_pinyin/vocab.txt` in F5-TTS, MIT), used when a
 // model folder has no `vocab.txt`. Stored as Base64 so every byte survives exactly, including the space entry
 // on the first line: the table is parsed line by line the way F5 parses it.

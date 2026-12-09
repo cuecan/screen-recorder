@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 // F5-TTS v1 Base's DiT on MLX. The layers follow F5-TTS's PyTorch code (`f5_tts/model/backbones/dit.py` and
 // `modules.py`, MIT) as the bake-off ran it; the MLX idioms follow f5-tts-swift (MIT, Lucas Newman).
 

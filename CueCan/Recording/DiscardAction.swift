@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 /// The same two deliberate choices in the panel's HUD and the status item's menu.
 enum DiscardAction: CaseIterable {
     case startOver, discard

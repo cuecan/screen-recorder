@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import Foundation
 
 /// Fixing what the transcript says (`set_word_text`, Fix Text…; docs/decisions.md, 69). A fix replaces the

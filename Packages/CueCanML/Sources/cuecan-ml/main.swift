@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 // `cuecan-ml`: Smooth cut's speech infilling, run by the `cuecan` helper as a subprocess with a JSON jobs file.
 // It reads and writes only the files it's given and never uses the network.
 

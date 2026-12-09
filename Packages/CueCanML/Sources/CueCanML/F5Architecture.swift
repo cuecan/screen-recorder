@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Jelled Media, LLC.
+// Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
+
 import Foundation
 
 /// The shape of F5-TTS v1 Base, the only architecture Smooth cut runs (its `F5TTS_v1_Base.yaml`): a 22-layer
