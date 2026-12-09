@@ -7,13 +7,16 @@ import ScreenCaptureKit
 
 /// A light live picture of the capture area, for the Recording Panel's Full preview (docs/ui.md, R6).
 ///
-/// It's its own `SCStream`, separate from the recording's, kept cheap: the area scaled down so its longer
-/// side is at most ``maximumPixels``, at ``frameRate`` frames a second, with no audio and CueCan's own
-/// windows left out. It runs only while a Full panel is on screen, and only once Screen Recording access
+/// It's its own `SCStream`, separate from the recording's, kept cheap: the area at the size the preview
+/// is drawn on screen and no larger, at ``frameRate`` frames a second, with no audio and CueCan's own
+/// windows left out. A picture smaller than it's drawn looks soft, and reads as what the recording will be. It runs only while a Full panel is on screen, and only once Screen Recording access
 /// has been given, so it never brings up the permission prompt by itself.
 public final class AreaPreview: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     public static let frameRate = 10
-    public static let maximumPixels = 640.0
+    /// The longer side's fewest pixels, for a preview whose drawn size isn't known yet.
+    public static let minimumPixels = 640.0
+    /// The longer side grows in steps this big, so resizing a preview doesn't restart the stream at every point.
+    static let pixelStep = 320.0
 
     private let stream: SCStream
     private let queue = DispatchQueue(label: "CueCan.AreaPreview")
@@ -38,13 +41,13 @@ public final class AreaPreview: NSObject, SCStreamOutput, SCStreamDelegate, @unc
     ///
     /// - Parameter area: The area in the display's own points, from its top left
     ///   (``AreaGeometry/sourceRect(for:onDisplay:)``).
-    public static func start(displayID: CGDirectDisplayID, area: CGRect) async throws -> AreaPreview {
+    public static func start(displayID: CGDirectDisplayID, area: CGRect, pixels: Double = minimumPixels) async throws -> AreaPreview {
         guard ScreenCapture.hasPermission else { throw RecorderError.noScreenRecordingPermission }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let display = content.displays.first(where: { $0.displayID == displayID }) else { throw RecorderError.displayNotFound }
         let own = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
         let filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
-        let preview = AreaPreview(filter: filter, configuration: configuration(for: area))
+        let preview = AreaPreview(filter: filter, configuration: configuration(for: area, pixels: pixels))
         try preview.stream.addStreamOutput(preview, type: .screen, sampleHandlerQueue: preview.queue)
         try await preview.stream.startCapture()
         return preview
@@ -52,8 +55,8 @@ public final class AreaPreview: NSObject, SCStreamOutput, SCStreamDelegate, @unc
 
     /// Follows the area as it moves or changes size. Throws when the stream refuses the new crop, which it
     /// then keeps showing the old one.
-    public func update(area: CGRect) async throws {
-        try await stream.updateConfiguration(Self.configuration(for: area))
+    public func update(area: CGRect, pixels: Double = minimumPixels) async throws {
+        try await stream.updateConfiguration(Self.configuration(for: area, pixels: pixels))
     }
 
     public func stop() async {
@@ -61,14 +64,26 @@ public final class AreaPreview: NSObject, SCStreamOutput, SCStreamDelegate, @unc
         try? await stream.stopCapture()
     }
 
-    /// The preview's size in pixels: the area scaled so its longer side is at most ``maximumPixels``.
-    public static func pixelSize(for area: CGSize) -> CGSize {
-        let scale = min(1, maximumPixels / max(area.width, area.height, 1))
+    /// How many pixels the preview's longer side should have.
+    ///
+    /// - Parameters:
+    ///   - shown: The longer side of the largest preview on screen, in pixels. Zero when none is laid out yet.
+    ///   - area: The capture area, in points.
+    ///   - scale: The display's pixels per point. The area has no more pixels than this gives it.
+    public static func longestSide(showing shown: Double, area: CGSize, scale: Double) -> Double {
+        let native = max(area.width, area.height, 1) * max(1, scale)
+        let wanted = max(minimumPixels, (max(0, shown) / pixelStep).rounded(.up) * pixelStep)
+        return min(native, wanted).rounded()
+    }
+
+    /// The preview's size in pixels: the area scaled so its longer side is `longestSide`.
+    public static func pixelSize(for area: CGSize, longestSide: Double = minimumPixels) -> CGSize {
+        let scale = longestSide / max(area.width, area.height, 1)
         return CGSize(width: max(2, (area.width * scale).rounded()), height: max(2, (area.height * scale).rounded()))
     }
 
-    private static func configuration(for area: CGRect) -> SCStreamConfiguration {
-        let size = pixelSize(for: area.size)
+    private static func configuration(for area: CGRect, pixels: Double) -> SCStreamConfiguration {
+        let size = pixelSize(for: area.size, longestSide: pixels)
         let configuration = SCStreamConfiguration()
         configuration.sourceRect = area
         configuration.width = Int(size.width)

@@ -21,6 +21,11 @@ final class SetupElementController {
     /// for the hand-over to send into the panel's picture.
     @ObservationIgnored var previewFrameInWindow: CGRect?
     @ObservationIgnored var cameraFrameInWindow: CGRect?
+    /// The well and the Layout button, in the same coordinates, for telling a click outside the Layout
+    /// choices from one in them.
+    @ObservationIgnored var wellFrameInWindow: CGRect?
+    @ObservationIgnored var layoutButtonFrameInWindow: CGRect?
+    @ObservationIgnored private var clickMonitors: [Any] = []
 
     /// The visible height of the element's display, which caps the preview on a short one.
     private(set) var visibleHeight: Double = 10_000
@@ -84,6 +89,30 @@ final class SetupElementController {
         moveObserver = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.moved() }
         }
+        watchClicks()
+    }
+
+    /// A click anywhere outside the Layout choices closes them, as a menu closes: elsewhere in the
+    /// element, in another of CueCan's windows, or in another app. The click still does what it did.
+    private func watchClicks() {
+        guard clickMonitors.isEmpty else { return }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
+            self?.clicked(event)
+            return event
+        }) { clickMonitors.append(local) }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.recorder.closeLayoutChoices() }
+        }) { clickMonitors.append(global) }
+    }
+
+    private func clicked(_ event: NSEvent) {
+        guard recorder.isChoosingLayout, let panel else { return }
+        guard event.window === panel else { return recorder.closeLayoutChoices() }
+        // The frames are measured from the window's top left; AppKit counts from its bottom left.
+        let point = CGPoint(x: event.locationInWindow.x, y: panel.frame.height - event.locationInWindow.y)
+        if LayoutChoicesDismissal.closes(clickAt: point, well: wellFrameInWindow, layoutButton: layoutButtonFrameInWindow) {
+            recorder.closeLayoutChoices()
+        }
     }
 
     /// Gives the element the keyboard, so Esc and Return reach it.
@@ -96,6 +125,10 @@ final class SetupElementController {
         panel?.orderOut(nil)
         if let moveObserver { NotificationCenter.default.removeObserver(moveObserver) }
         moveObserver = nil
+        for monitor in clickMonitors { NSEvent.removeMonitor(monitor) }
+        clickMonitors = []
+        wellFrameInWindow = nil
+        layoutButtonFrameInWindow = nil
         panel = nil
         handover.cancel()
         frameBeforeHandOver = nil

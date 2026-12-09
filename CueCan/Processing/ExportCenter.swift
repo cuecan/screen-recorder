@@ -183,13 +183,17 @@ final class ExportCenter {
 /// A creator-facing destination shared by every take, independent of the project package's files.
 enum ExportPreferences {
     static let folderKey = "LastExportFolder"
+    /// Downloads, where a person looks for a file they just made.
     static var defaultFolder: URL {
-        let movies = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
-            ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Movies")
-        return movies.appending(path: "CueCan Exports", directoryHint: .isDirectory)
+        FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Downloads", directoryHint: .isDirectory)
     }
+    /// The folder last exported to, or the default when none was chosen or the chosen one is gone: an
+    /// export never brings back a folder that was deleted.
     static func folder(in defaults: UserDefaults = .standard) -> URL {
         guard let path = defaults.string(forKey: folderKey), !path.isEmpty else { return defaultFolder }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else { return defaultFolder }
         return URL(filePath: path, directoryHint: .isDirectory)
     }
     static func remember(_ folder: URL, in defaults: UserDefaults = .standard) {

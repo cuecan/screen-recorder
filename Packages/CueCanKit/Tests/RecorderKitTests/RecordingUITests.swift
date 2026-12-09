@@ -106,6 +106,39 @@ import ProjectKit
         #expect(AreaGeometry.windowFrame(in: wholeDisplay, desktop: underMenuBar) == underMenuBar)
     }
 
+    @Test func aNewShapeKeepsTheAreasPlaceAndItsShareOfTheLargest() throws {
+        let oldLargest = try #require(CaptureArea.largest(.sixteenByNine, fittingWidth: underMenuBar.width, height: underMenuBar.height))
+        let half = CaptureArea(ratio: .sixteenByNine, heightPoints: oldLargest.heightPoints / 2 / 2 * 2)
+        let before = CGRect(x: underMenuBar.minX + 40, y: underMenuBar.minY + 60,
+                            width: Double(half.widthPoints), height: Double(half.heightPoints))
+        let after = try #require(AreaGeometry.reshaped(before, from: .sixteenByNine, to: .fourByThree,
+                                                       desktop: underMenuBar, display: wholeDisplay))
+        let newLargest = try #require(CaptureArea.largest(.fourByThree, fittingWidth: underMenuBar.width, height: underMenuBar.height))
+        let share = Double(half.heightPoints) / Double(oldLargest.heightPoints)
+        #expect(Int(after.height) == Int((Double(newLargest.heightPoints) * share / 2).rounded()) * 2)
+        #expect(Int(after.width) == CaptureArea(ratio: .fourByThree, heightPoints: Int(after.height)).widthPoints)
+        #expect(abs(after.midX - before.midX) <= 1)
+        #expect(abs(after.midY - before.midY) <= 1)
+        #expect(underMenuBar.contains(after))
+    }
+
+    @Test func aNewShapeAtTheLargestSizeStaysAtTheLargest() throws {
+        let oldLargest = try #require(CaptureArea.largest(.sixteenByNine, fittingWidth: underMenuBar.width, height: underMenuBar.height))
+        let before = AreaGeometry.centered(width: Double(oldLargest.widthPoints), height: Double(oldLargest.heightPoints), on: underMenuBar)
+        let after = try #require(AreaGeometry.reshaped(before, from: .sixteenByNine, to: .fourByThree,
+                                                       desktop: underMenuBar, display: wholeDisplay))
+        let newLargest = try #require(CaptureArea.largest(.fourByThree, fittingWidth: underMenuBar.width, height: underMenuBar.height))
+        #expect(Int(after.height) == newLargest.heightPoints)
+        #expect(underMenuBar.contains(after))
+    }
+
+    @Test func aNewShapeNearAnEdgeStaysOnTheDesktop() throws {
+        let before = CGRect(x: underMenuBar.minX, y: underMenuBar.minY, width: 480, height: 640)
+        let after = try #require(AreaGeometry.reshaped(before, from: .threeByFour, to: .sixteenByNine,
+                                                       desktop: underMenuBar, display: wholeDisplay))
+        #expect(underMenuBar.contains(after))
+    }
+
     @Test func theSizeMenuOffersTheLargestAndPartsOfIt() throws {
         let offered = AreaChoice.offered(for: .sixteenByNine, desktop: underMenuBar, display: wholeDisplay)
         #expect(offered == [.largestWithMenuBar, .largest, .twoThirds, .half, .third])
@@ -217,10 +250,35 @@ import ProjectKit
 }
 
 @Suite struct AreaPreviewTests {
-    @Test func thePreviewStaysSmall() {
+    @Test func thePreviewIsAsSharpAsItIsDrawnAndNoLarger() {
+        let area = CGSize(width: 1512, height: 850)
+        // Not laid out yet: the smallest picture.
+        #expect(AreaPreview.longestSide(showing: 0, area: area, scale: 2) == 640)
+        // Drawn 616 points wide on a display with two pixels a point: the next step up from 1232.
+        #expect(AreaPreview.longestSide(showing: 1232, area: area, scale: 2) == 1280)
+        #expect(AreaPreview.longestSide(showing: 1280, area: area, scale: 2) == 1280)
+        #expect(AreaPreview.longestSide(showing: 1281, area: area, scale: 2) == 1600)
+        // Never more pixels than the area has.
+        #expect(AreaPreview.longestSide(showing: 9000, area: area, scale: 2) == 3024)
+        #expect(AreaPreview.longestSide(showing: 9000, area: area, scale: 1) == 1512)
+        #expect(AreaPreview.longestSide(showing: 0, area: CGSize(width: 300, height: 200), scale: 1) == 300)
+    }
+
+    @Test func thePictureKeepsTheAreasShape() {
         #expect(AreaPreview.pixelSize(for: CGSize(width: 1512, height: 850)) == CGSize(width: 640, height: 360))
-        #expect(AreaPreview.pixelSize(for: CGSize(width: 456, height: 810)).height == 640)
-        #expect(AreaPreview.pixelSize(for: CGSize(width: 300, height: 200)) == CGSize(width: 300, height: 200))
+        #expect(AreaPreview.pixelSize(for: CGSize(width: 1512, height: 850), longestSide: 1280) == CGSize(width: 1280, height: 720))
+        #expect(AreaPreview.pixelSize(for: CGSize(width: 456, height: 810), longestSide: 1280).height == 1280)
+        #expect(AreaPreview.pixelSize(for: CGSize(width: 300, height: 200), longestSide: 300) == CGSize(width: 300, height: 200))
+    }
+
+    @Test func aSharperPictureOnTheSameDisplayIsAnUpdateNotARestart() {
+        var reconciler = PreviewReconciler()
+        let rect = CGRect(x: 0, y: 0, width: 1512, height: 850)
+        reconciler.didApply(PreviewTarget(displayID: 1, sourceRect: rect))
+        let sharper = PreviewTarget(displayID: 1, sourceRect: rect, pixels: 1280)
+        #expect(reconciler.step(toward: sharper) == .update(sharper))
+        reconciler.didApply(sharper)
+        #expect(reconciler.step(toward: sharper) == .none)
     }
 }
 

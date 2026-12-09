@@ -14,6 +14,16 @@ public struct VideoFormat: Codable, Hashable, Sendable {
         case vertical
         /// A video and a Short from one recording.
         case both
+
+        /// The full-frame screen capture shape when recording the screen without a camera.
+        /// Nil for Both, which needs a camera beside or above the screen.
+        public var fullFrameRatio: CaptureArea.Ratio? {
+            switch self {
+            case .landscape: .sixteenByNine
+            case .vertical: .nineBySixteen
+            case .both: nil
+            }
+        }
     }
 
     public var destination: Destination
@@ -45,6 +55,12 @@ public struct VideoFormat: Codable, Hashable, Sendable {
     /// The shape of the area a screen recording captures: the layout's.
     public var captureRatio: CaptureArea.Ratio { layout.captureRatio(for: destination) }
 
+    /// The shape of the area a screen recording captures, falling back to the full output shape when no
+    /// camera is being recorded.
+    public func captureRatio(hasCamera: Bool) -> CaptureArea.Ratio {
+        hasCamera ? captureRatio : (destination.fullFrameRatio ?? captureRatio)
+    }
+
     /// The layout's name, such as "Side by side ⅓" or "Card".
     public var layoutName: String { layout.name(for: destination) }
 
@@ -74,6 +90,12 @@ public struct VideoFormat: Codable, Hashable, Sendable {
     /// means nothing (docs/ui.md, R9).
     public var cameraOnlyLabel: String {
         "\(destinationLabel) · camera only"
+    }
+
+    /// What a recording of the screen alone shows, such as "16:9 · screen only": with no camera, the layout
+    /// means nothing and the screen fills the frame.
+    public var screenOnlyLabel: String {
+        "\(destinationLabel) · screen only"
     }
 
     private enum CodingKeys: String, CodingKey { case destination, layout }

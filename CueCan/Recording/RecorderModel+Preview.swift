@@ -4,13 +4,15 @@ import ProjectKit
 import RenderKit
 
 extension RecorderModel {
-    /// Shared by the previews and the framing guides. Camera-off keeps its placeholder slot;
-    /// camera-only recording has no screen slot. Dimensions follow the selected camera format. The take
-    /// is drawn in the chosen preset (docs/decisions.md, 66).
+    /// Shared by the previews and the framing guides. Screen-only recording omits the camera slot so the screen
+    /// fills the frame; camera-only recording has no screen slot. Dimensions follow the selected camera format.
     var previewPictures: ClipPictures {
-        let screen = recordsScreen ? format.map { CGSize(width: 1000 * $0.captureRatio.aspect, height: 1000) } : nil
-        return ClipPictures(screen: screen, camera: cameraPictureSize, cameraFramings: framings, recordedLayout: format?.layout,
-                            screenPointHeight: format.flatMap { screenPointHeight(for: $0.captureRatio) })
+        let ratio = effectiveCaptureRatio
+        let screen = recordsScreen ? ratio.map { CGSize(width: 1000 * $0.aspect, height: 1000) } : nil
+        let camera: CGSize? = (!recordsScreen || usesCameraLayout) ? cameraPictureSize : nil
+        let recordedLayout = (recordsScreen && usesCameraLayout) ? format?.layout : nil
+        return ClipPictures(screen: screen, camera: camera, cameraFramings: framings, recordedLayout: recordedLayout,
+                            screenPointHeight: ratio.flatMap { screenPointHeight(for: $0) })
     }
 
     /// The height in points of the area a shape would record: the area on screen when it has that shape,
@@ -41,9 +43,10 @@ extension RecorderModel {
     }
 
     /// Where the camera will cover the screen, for the area's shading while setting up and recording
-    /// (docs/decisions.md, 89): the part of the screen under the card. Nil for Side by side, and with no screen.
+    /// (docs/decisions.md, 89): the part of the screen under the card. Nil for Side by side, with no screen,
+    /// and with no camera.
     var cameraCover: LayoutGeometry.Cover? {
-        guard recordsScreen, let format else { return nil }
+        guard recordsScreen, usesCameraLayout, let format else { return nil }
         return format.outputs.lazy.compactMap { LayoutGeometry.cover(format.layout, shape: format.captureRatio, in: $0, look: self.look) }.first
     }
 }

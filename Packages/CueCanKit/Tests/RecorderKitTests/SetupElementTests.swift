@@ -133,4 +133,27 @@ import Testing
         #expect(SetupWellLayout.framingBlocker(hasFormat: true, cameraOn: true, cameraHasPicture: false) == "Waiting for the camera’s picture")
         #expect(SetupWellLayout.framingBlocker(hasFormat: true, cameraOn: true, cameraHasPicture: true) == nil)
     }
+
+    @Test func layoutAndBothAreDimmedWithoutACamera() {
+        #expect(SetupWellLayout.layoutBlocker(hasFormat: true, recordsScreen: false, cameraOn: true) == "No screen: your camera fills the frame.")
+        #expect(SetupWellLayout.layoutBlocker(hasFormat: true, recordsScreen: true, cameraOn: false) == "No camera: your screen fills the frame.")
+        #expect(SetupWellLayout.layoutBlocker(hasFormat: false, recordsScreen: true, cameraOn: true) == "Pick where you’ll post it first.")
+        #expect(SetupWellLayout.layoutBlocker(hasFormat: true, recordsScreen: true, cameraOn: true) == nil)
+
+        #expect(SetupWellLayout.destinationBlocker(.both, recordsScreen: true, cameraOn: false) != nil)
+        #expect(SetupWellLayout.destinationBlocker(.both, recordsScreen: true, cameraOn: true) == nil)
+        #expect(SetupWellLayout.destinationBlocker(.both, recordsScreen: false, cameraOn: true) == nil)
+        #expect(SetupWellLayout.destinationBlocker(.landscape, recordsScreen: true, cameraOn: false) == nil)
+        #expect(SetupWellLayout.destinationBlocker(.vertical, recordsScreen: true, cameraOn: false) == nil)
+
+        let splitLandscape = VideoFormat(destination: .landscape, layout: .sideBySide(.thirtyTwoByTwentySeven))
+        #expect(splitLandscape.captureRatio(hasCamera: true) == .thirtyTwoByTwentySeven)
+        #expect(splitLandscape.captureRatio(hasCamera: false) == .sixteenByNine)
+        #expect(splitLandscape.screenOnlyLabel == "16:9 · screen only")
+
+        let splitVertical = VideoFormat(destination: .vertical, layout: .sideBySide(.twentySevenByThirtyTwo))
+        #expect(splitVertical.captureRatio(hasCamera: true) == .twentySevenByThirtyTwo)
+        #expect(splitVertical.captureRatio(hasCamera: false) == .nineBySixteen)
+        #expect(splitVertical.screenOnlyLabel == "9:16 · screen only")
+    }
 }

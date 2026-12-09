@@ -14,7 +14,7 @@ struct SetupElementView: View {
             SetupTitleBar(recorder: recorder, element: element)
             VStack(spacing: 0) {
                 well(previewHeight: previewHeight)
-                SetupStripView(recorder: recorder)
+                SetupStripView(recorder: recorder, layoutButtonFrame: { element.layoutButtonFrameInWindow = $0 })
                     .opacity(element.isLeaving ? 0 : 1)
                     .offset(y: element.isLeaving ? 12 : 0)
             }
@@ -33,7 +33,7 @@ struct SetupElementView: View {
     /// changes size. The well's empty space drags the window.
     private func well(previewHeight: Double) -> some View {
         let covered: Bool = switch recorder.well {
-        case .choices: recorder.recordsScreen && recorder.format != nil
+        case .choices: recorder.layoutBlocker == nil
         case .framing: recorder.framingBlocker == nil
         case .preview: false
         }
@@ -50,7 +50,7 @@ struct SetupElementView: View {
                 .allowsHitTesting(!covered)
                 .accessibilityHidden(covered)
             switch recorder.well {
-            case .choices where recorder.recordsScreen && recorder.format != nil:
+            case .choices where recorder.layoutBlocker == nil:
                 LayoutMenuContent(recorder: recorder, previewHeight: previewHeight) { recorder.toggleLayoutChoices() }
             case .framing(let slot) where recorder.framingBlocker == nil:
                 WellFramingView(recorder: recorder, slot: slot, previewHeight: previewHeight)
@@ -59,6 +59,7 @@ struct SetupElementView: View {
             }
         }
         .frame(height: previewHeight + SetupElementLayout.wellPadding * 2)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { element.wellFrameInWindow = $0 }
         .background(.black.opacity(0.42), in: .rect(cornerRadius: 11, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(.white.opacity(0.06), lineWidth: 0.5))
         .allowsHitTesting(!collapsed)

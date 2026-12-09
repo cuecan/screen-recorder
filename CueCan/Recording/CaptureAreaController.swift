@@ -102,11 +102,13 @@ final class CaptureAreaController {
 
     // MARK: - Showing
 
-    /// Shows the area in a shape on the chosen monitor, at the largest size that fits, centred
-    /// (docs/decisions.md, 19). Windows snapped into the old area follow it.
+    /// Shows the area in a shape on the chosen monitor (docs/decisions.md, 19). Windows snapped into the
+    /// old area follow it.
     ///
-    /// It fits the desktop, under the menu bar, unless the area was last left over the menu bar or the Dock
-    /// on this monitor: then it fits the whole display.
+    /// A setup's first area, and one moved to another monitor, is the largest that fits, centred. It fits
+    /// the desktop, under the menu bar, unless the area was last left over the menu bar or the Dock on this
+    /// monitor: then it fits the whole display. A change of shape on the same monitor keeps the area where
+    /// it was and as zoomed in as it was; the size menu brings the largest back.
     func show(ratio: CaptureArea.Ratio) {
         refreshDisplays()
         guard let screen = NSScreen.with(id: selectedDisplayID) ?? NSScreen.underPointer, let displayID = screen.displayID else { return }
@@ -118,8 +120,15 @@ final class CaptureAreaController {
             return
         }
         let old = placement?.frame
-        let frame = AreaGeometry.centered(width: Double(largest.widthPoints), height: Double(largest.heightPoints), on: bounds)
-        placement = AreaPlacement(area: largest, frame: frame, displayID: displayID, displayFrame: screen.frame, visibleFrame: visible)
+        var area = largest
+        var frame = AreaGeometry.centered(width: Double(largest.widthPoints), height: Double(largest.heightPoints), on: bounds)
+        if let placement, placement.displayID == displayID, placement.displayFrame == screen.frame, placement.visibleFrame == visible,
+           placement.area.ratio != ratio,
+           let kept = AreaGeometry.reshaped(placement.frame, from: placement.area.ratio, to: ratio, desktop: visible, display: screen.frame) {
+            area = CaptureArea(ratio: ratio, heightPoints: Int(kept.height))
+            frame = kept
+        }
+        placement = AreaPlacement(area: area, frame: frame, displayID: displayID, displayFrame: screen.frame, visibleFrame: visible)
         isShowing = true
         stage = .setup
         notice = nil

@@ -6,10 +6,13 @@ public struct PreviewTarget: Sendable, Equatable {
     public var displayID: CGDirectDisplayID
     /// The crop in the display's own points, from its top left.
     public var sourceRect: CGRect
+    /// How many pixels its longer side has (``AreaPreview/longestSide(showing:area:scale:)``).
+    public var pixels: Double
 
-    public init(displayID: CGDirectDisplayID, sourceRect: CGRect) {
+    public init(displayID: CGDirectDisplayID, sourceRect: CGRect, pixels: Double = AreaPreview.minimumPixels) {
         self.displayID = displayID
         self.sourceRect = sourceRect
+        self.pixels = pixels
     }
 }
 

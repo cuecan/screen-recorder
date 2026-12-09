@@ -9,6 +9,8 @@ import SwiftUI
 /// element's title bar.
 struct SetupStripView: View {
     let recorder: RecorderModel
+    /// The Layout button's frame in the window, which opens and closes the Layout choices itself.
+    var layoutButtonFrame: (CGRect) -> Void = { _ in }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,12 +40,14 @@ struct SetupStripView: View {
         HStack(spacing: 6) {
             HStack(spacing: 2) {
                 ForEach(VideoFormat.Destination.allCases, id: \.self) { destination in
+                    let blocker = recorder.destinationBlocker(destination)
                     FormatButton(
                         title: destination.title,
                         icon: destination.icon,
                         width: 80,
                         isSelected: recorder.destination == destination,
-                        hint: destination.hint
+                        isEnabled: blocker == nil,
+                        hint: blocker ?? destination.hint
                     ) {
                         recorder.choose(destination)
                     }
@@ -55,6 +59,7 @@ struct SetupStripView: View {
             Rectangle().fill(.white.opacity(0.14)).frame(width: 1, height: 38)
 
             LayoutButton(recorder: recorder)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { layoutButtonFrame($0) }
 
             // No options menu: the panel's size on the panel and in the menu
             // bar's menu (docs/decisions.md, 78). Framing and Start recording take the room (79).
@@ -338,9 +343,9 @@ private struct LayoutButton: View {
     let recorder: RecorderModel
 
     var body: some View {
-        let format = recorder.recordsScreen ? recorder.format : nil
-        let hint = !recorder.recordsScreen ? "No screen: your camera fills the frame."
-            : format == nil ? "Pick where you’ll post it first." : "Layout: \(format?.layoutName ?? "")"
+        let blocker = recorder.layoutBlocker
+        let format = blocker == nil ? recorder.format : nil
+        let hint = blocker ?? "Layout: \(format?.layoutName ?? "")"
         Button {
             guard format != nil else { return }
             recorder.toggleLayoutChoices()

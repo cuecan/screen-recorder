@@ -128,10 +128,14 @@ struct ExportCenterTests {
         let suite = "CueCanExportPreferenceTest-\(UUID())"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        #expect(ExportPreferences.folder(in: defaults).lastPathComponent == "CueCan Exports")
-        let chosen = URL(filePath: "/tmp/Creator exports", directoryHint: .isDirectory)
+        #expect(ExportPreferences.folder(in: defaults).lastPathComponent == "Downloads")
+        let chosen = FileManager.default.temporaryDirectory.appending(path: "Creator exports \(UUID())", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: chosen, withIntermediateDirectories: true)
         ExportPreferences.remember(chosen, in: defaults)
-        #expect(ExportPreferences.folder(in: defaults).pathComponents == chosen.pathComponents)
+        #expect(ExportPreferences.folder(in: defaults).standardizedFileURL.path == chosen.standardizedFileURL.path)
+        // A chosen folder that's gone gives way to the default.
+        try FileManager.default.removeItem(at: chosen)
+        #expect(ExportPreferences.folder(in: defaults).lastPathComponent == "Downloads")
     }
 
     private func renderer(_ gate: ExportGate) -> ExportCenter.Renderer {

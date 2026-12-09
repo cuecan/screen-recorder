@@ -130,11 +130,35 @@ final class RecorderModel {
     /// The Layout choices are showing in the well.
     var isChoosingLayout: Bool { well == .choices }
 
-    /// What the panel and the menu bar call the format: "Both · Split", or "Both · camera only" with no
-    /// screen, where the layout means nothing.
+    /// What the panel and the menu bar call the format: "16:9 & 9:16 · Side by side", or "camera only" /
+    /// "screen only" when one of the two is off and the layout means nothing.
     var formatLabel: String {
         guard let format else { return "No format chosen" }
-        return recordsScreen ? format.label : format.cameraOnlyLabel
+        if !recordsScreen { return format.cameraOnlyLabel }
+        if !usesCameraLayout { return format.screenOnlyLabel }
+        return format.label
+    }
+
+    /// Whether the setup is laying out a camera alongside or over the screen. Stays true while a saved camera
+    /// is still waking up so the capture area and destination don't jump during startup.
+    var usesCameraLayout: Bool {
+        isCameraOn || cameraReadiness.isPreparing || (isPreparingDevices && !UserDefaults.standard.bool(forKey: "cameraDisabled"))
+    }
+
+    /// Why the Layout button is dimmed, or nil when both screen and camera are active and a format is chosen.
+    var layoutBlocker: String? {
+        SetupWellLayout.layoutBlocker(hasFormat: format != nil, recordsScreen: recordsScreen, cameraOn: usesCameraLayout)
+    }
+
+    /// Why a destination button is dimmed, or nil when it can be chosen.
+    func destinationBlocker(_ destination: VideoFormat.Destination) -> String? {
+        SetupWellLayout.destinationBlocker(destination, recordsScreen: recordsScreen, cameraOn: usesCameraLayout)
+    }
+
+    /// The screen capture area's aspect ratio: the layout's when a camera is active, or the full output shape
+    /// when recording the screen alone.
+    var effectiveCaptureRatio: CaptureArea.Ratio? {
+        format?.captureRatio(hasCamera: usesCameraLayout)
     }
 
     /// How the camera is framed for the next take, in each kind of slot (docs/decisions.md, 52): what was
@@ -268,7 +292,7 @@ final class RecorderModel {
     /// Picks where the recording will be posted, and remembers it for the next setup. Picking the chosen one
     /// again does nothing (docs/decisions.md, 78; Claude's proposal, AUTHOR'S TAKE NEEDED).
     func choose(_ destination: VideoFormat.Destination) {
-        guard phase == .settingUp, destination != self.destination else { return }
+        guard phase == .settingUp, destination != self.destination, destinationBlocker(destination) == nil else { return }
         self.destination = destination
         memory.use(destination)
         formatChanged()
@@ -277,8 +301,8 @@ final class RecorderModel {
     /// Picks a layout for the chosen format (docs/decisions.md, 89). Side by side's share sets the shape of the
     /// area; a card records the whole frame, and its settings only change what the area shades.
     func choose(_ layout: TakeLayout) {
-        // With no screen the camera fills the frame, so the layout means nothing.
-        guard phase == .settingUp, recordsScreen, let destination, let current = format?.layout else { return }
+        // With no screen or no camera, the remaining source fills the frame and the layout means nothing.
+        guard phase == .settingUp, layoutBlocker == nil, let destination, let current = format?.layout else { return }
         let layout = layout.card.map { TakeLayout.card($0.fitted(to: destination)) } ?? layout
         guard layout.isOffered(for: destination), layout != current else { return }
         memory.use(layout, for: destination)
@@ -350,9 +374,20 @@ final class RecorderModel {
     }
 
     private func formatChanged() {
-        guard let format, recordsScreen else { return }
-        area.show(ratio: format.captureRatio)
+        if recordsScreen, !usesCameraLayout, destination == .both {
+            destination = .landscape
+        }
+        guard let ratio = effectiveCaptureRatio, recordsScreen else { return }
+        area.show(ratio: ratio)
+        area.coverChanged()
         preview.areaChanged()
+    }
+
+    /// Updates the setup well, destination, capture area and preview when the camera turns on, off or fails.
+    private func cameraLayoutChanged() {
+        guard phase == .settingUp else { return }
+        if well == .choices, layoutBlocker != nil { well = .preview }
+        formatChanged()
     }
 
     /// Esc: closes the Layout menu if it's open, otherwise everything: the element and the area, and while
@@ -409,6 +444,7 @@ final class RecorderModel {
             await self?.wake(attempt: attempt)
             guard let self, self.isPreparing(attempt) else { return }
             self.preparation = .ready
+            self.cameraLayoutChanged()
         })
     }
 
@@ -513,11 +549,13 @@ final class RecorderModel {
             cameraReadiness.stop()
             camera.stop()
             stopWatchingCamera()
+            cameraLayoutChanged()
             return
         }
         UserDefaults.standard.set(id, forKey: "cameraID")
         stopWatchingCamera()
         let attempt = cameraReadiness.start(device)
+        cameraLayoutChanged()
         Task {
             do {
                 guard cameraReadiness.contains(attempt) else { return }
@@ -527,8 +565,12 @@ final class RecorderModel {
                 frameWatch = CameraFrameWatch(startedAt: ProcessInfo.processInfo.systemUptime)
                 watchCamera()
                 findFace(cameraID: id)
+                cameraLayoutChanged()
             } catch {
-                if cameraReadiness.finish(attempt, problem: error.localizedDescription) { problem = error.localizedDescription }
+                if cameraReadiness.finish(attempt, problem: error.localizedDescription) {
+                    problem = error.localizedDescription
+                    cameraLayoutChanged()
+                }
             }
         }
     }
@@ -819,8 +861,13 @@ final class RecorderModel {
     /// Shows the Layout choices in the well, or the preview again (docs/ui.md, R10). Opening them closes
     /// framing.
     func toggleLayoutChoices() {
-        guard phase == .settingUp, recordsScreen, format != nil else { return }
+        guard phase == .settingUp, layoutBlocker == nil else { return }
         well = well == .choices ? .preview : .choices
+    }
+
+    /// Closes the Layout choices, if they're open: a click landed outside them.
+    func closeLayoutChoices() {
+        if well == .choices { well = .preview }
     }
 
     /// Framing in the well, on one kind of camera slot (docs/ui.md, R8 and R10), from a camera's icon on the

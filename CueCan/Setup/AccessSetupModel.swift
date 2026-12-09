@@ -3,7 +3,7 @@ import Observation
 import RecorderKit
 
 /// The first-run setup window's state (docs/ui.md, board 11): the access list, kept in step with what macOS
-/// reports while the window is open, and the Connect Claude step after it.
+/// reports while the window is open, and the MCP server step after it.
 ///
 /// The rows' behaviour is ``AccessChecklist``'s, in the package. This asks macOS, opens System Settings and
 /// remembers what was asked, so the window comes back where it was if macOS reopens CueCan.

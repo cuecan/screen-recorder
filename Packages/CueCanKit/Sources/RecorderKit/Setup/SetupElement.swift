@@ -118,6 +118,22 @@ public enum SetupWellLayout {
         if !cameraHasPicture { return "Waiting for the camera’s picture" }
         return nil
     }
+
+    /// Why the Layout button is dimmed, or nil when both screen and camera are active and a format is chosen.
+    public static func layoutBlocker(hasFormat: Bool, recordsScreen: Bool, cameraOn: Bool) -> String? {
+        if !recordsScreen { return "No screen: your camera fills the frame." }
+        if !cameraOn { return "No camera: your screen fills the frame." }
+        if !hasFormat { return "Pick where you’ll post it first." }
+        return nil
+    }
+
+    /// Why a destination button is dimmed, or nil when it can be chosen.
+    public static func destinationBlocker(_ destination: VideoFormat.Destination, recordsScreen: Bool, cameraOn: Bool) -> String? {
+        if destination == .both, recordsScreen, !cameraOn {
+            return "Needs a camera beside or above the screen."
+        }
+        return nil
+    }
 }
 
 /// Where the setup element goes as its height changes (docs/ui.md, R10): the strip stays put and the well

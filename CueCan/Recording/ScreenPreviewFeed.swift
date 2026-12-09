@@ -17,6 +17,9 @@ final class ScreenPreviewFeed {
     @ObservationIgnored private var reconciler = PreviewReconciler()
     @ObservationIgnored private var viewers = 0
     @ObservationIgnored private let layers = NSHashTable<CALayer>.weakObjects()
+    /// The longer side of each preview as drawn, in pixels, so the stream is as sharp as the largest.
+    @ObservationIgnored private let shownPixels = NSMapTable<CALayer, NSNumber>.weakToStrongObjects()
+    @ObservationIgnored private var askedPixels: Double?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var demand = PreviewDemandQueue()
     @ObservationIgnored private var streamID: UUID?
@@ -47,13 +50,29 @@ final class ScreenPreviewFeed {
         if let latest { layer.contents = latest.surface }
     }
 
+    /// A preview was laid out at a new size. The stream follows only when that asks for a different
+    /// picture, so a resize or an animation doesn't queue a change for every frame.
+    func shown(_ layer: CALayer, longestSide pixels: Double) {
+        shownPixels.setObject(NSNumber(value: pixels), forKey: layer)
+        guard let placement = recorder.area.placement, wantedPixels(for: placement) != askedPixels else { return }
+        areaChanged()
+    }
+
+    private func wantedPixels(for placement: AreaPlacement) -> Double {
+        let largest = layers.allObjects.compactMap { shownPixels.object(forKey: $0)?.doubleValue }.max() ?? 0
+        let scale = Double(NSScreen.with(id: placement.displayID)?.backingScaleFactor ?? 2)
+        return AreaPreview.longestSide(showing: largest, area: placement.frame.size, scale: scale)
+    }
+
     /// Starts, moves or stops the stream to match the area and whether anything shows it.
     func areaChanged() {
         let wanted: PreviewTarget? = {
             guard viewers > 0, let placement = recorder.area.placement, recorder.phase != .idle else { return nil }
             return PreviewTarget(displayID: placement.displayID,
-                                 sourceRect: AreaGeometry.sourceRect(for: placement.frame, onDisplay: placement.displayFrame))
+                                 sourceRect: AreaGeometry.sourceRect(for: placement.frame, onDisplay: placement.displayFrame),
+                                 pixels: wantedPixels(for: placement))
         }()
+        askedPixels = wanted?.pixels
         needsPermission = wanted != nil && !ScreenCapture.hasPermission
         guard let first = demand.request(wanted) else { return }
         task = Task { [weak self] in
@@ -76,7 +95,7 @@ final class ScreenPreviewFeed {
             await stopStream()
         case .update(let target):
             do {
-                try await stream?.update(area: target.sourceRect)
+                try await stream?.update(area: target.sourceRect, pixels: target.pixels)
                 reconciler.didApply(target)
             } catch {
                 // The stream keeps its old crop. Nothing is recorded as applied, so the next change retries.
@@ -84,7 +103,7 @@ final class ScreenPreviewFeed {
         case .start(let target):
             await stopStream()
             do {
-                let stream = try await AreaPreview.start(displayID: target.displayID, area: target.sourceRect)
+                let stream = try await AreaPreview.start(displayID: target.displayID, area: target.sourceRect, pixels: target.pixels)
                 let id = UUID()
                 stream.onFrame { [weak self] surface in
                     let box = IOSurfaceBox(surface: surface)
@@ -134,7 +153,7 @@ struct ScreenPreviewView: NSViewRepresentable {
     let feed: ScreenPreviewFeed
 
     func makeNSView(context: Context) -> NSView {
-        let view = NSView()
+        let view = Host()
         let layer = CALayer()
         layer.contentsGravity = .resize
         layer.backgroundColor = NSColor(white: 0.16, alpha: 1).cgColor
@@ -142,8 +161,36 @@ struct ScreenPreviewView: NSViewRepresentable {
         view.layer = layer
         view.wantsLayer = true
         feed.attach(layer)
+        view.onSize = { [weak feed, weak layer] pixels in
+            if let feed, let layer { feed.shown(layer, longestSide: pixels) }
+        }
         return view
     }
 
     func updateNSView(_ view: NSView, context: Context) {}
+
+    /// Reports how large the picture is drawn, in the pixels of the display it's on.
+    private final class Host: NSView {
+        var onSize: ((Double) -> Void)?
+
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            report()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            report()
+        }
+
+        override func viewDidChangeBackingProperties() {
+            super.viewDidChangeBackingProperties()
+            report()
+        }
+
+        private func report() {
+            guard let window else { return }
+            onSize?(Double(max(bounds.width, bounds.height) * window.backingScaleFactor))
+        }
+    }
 }

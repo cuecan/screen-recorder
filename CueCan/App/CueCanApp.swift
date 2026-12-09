@@ -45,7 +45,7 @@ struct CueCanApp: App {
             }
         }
 
-        // First run: access, then connecting Claude (docs/ui.md, board 11). Settings opens it again.
+        // First run: access, then connecting an agent (docs/ui.md, board 11). Settings opens it again.
         Window("Set Up CueCan", id: "setup") {
             AccessSetupView()
                 .environment(delegate.app)

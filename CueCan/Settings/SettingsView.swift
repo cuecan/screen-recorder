@@ -6,18 +6,20 @@ import UpdateKit
 /// Settings' tabs, remembered, so the setup element's Settings button can open it on Recording
 /// (docs/ui.md, R10).
 enum SettingsTab: String {
-    case claude, recording, models
+    /// Stored under its first name, so a Mac that remembered this tab still opens it.
+    case mcp = "claude"
+    case recording, models
 
     static let storageKey = "settingsTab"
 }
 
-/// Settings (docs/ui.md, board 12): connecting Claude, where recordings go, and the models on this Mac.
+/// Settings (docs/ui.md, board 12): connecting an agent, where recordings go, and the models on this Mac.
 struct SettingsView: View {
-    @AppStorage(SettingsTab.storageKey) private var tab = SettingsTab.claude.rawValue
+    @AppStorage(SettingsTab.storageKey) private var tab = SettingsTab.mcp.rawValue
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Claude", systemImage: "sparkles", value: SettingsTab.claude.rawValue) { ClaudeSettings() }
+            Tab("MCP", systemImage: "cable.connector", value: SettingsTab.mcp.rawValue) { MCPSettings() }
             Tab("Recording", systemImage: "record.circle", value: SettingsTab.recording.rawValue) { RecordingSettings() }
             // docs/decisions.md, 103.
             Tab("Models", systemImage: "cpu", value: SettingsTab.models.rawValue) { ModelsSettings() }
@@ -27,7 +29,8 @@ struct SettingsView: View {
     }
 }
 
-private struct ClaudeSettings: View {
+/// How to connect an agent to the MCP server, for the two clients it has been set up with.
+private struct MCPSettings: View {
     var body: some View {
         Form {
             Section("Claude Code") {

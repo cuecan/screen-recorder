@@ -2,7 +2,7 @@ import RecorderKit
 import SwiftUI
 
 /// The first-run setup window (docs/ui.md, board 11; docs/ui/mockups/FirstRun.html): each kind of access in
-/// a row that asks macOS and shows when it's allowed, then connecting Claude.
+/// a row that asks macOS and shows when it's allowed, then connecting an agent.
 struct AccessSetupView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openWindow) private var openWindow
@@ -75,11 +75,11 @@ struct AccessSetupContent: View {
         .padding(.top, 20)
     }
 
-    // MARK: - Speech models and Claude
+    // MARK: - Speech models and the MCP server
 
     @ViewBuilder private var connect: some View {
         SetupRows { SpeechModelsRow(state: models, download: downloadModels) }.padding(.top, 16)
-        SectionLabel("Connect Claude").padding(.top, 18)
+        SectionLabel("MCP server").padding(.top, 18)
         SetupRows {
             HStack(spacing: 10) {
                 Text(ClaudeCommand.claudeCode)
@@ -92,8 +92,8 @@ struct AccessSetupContent: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
         }
-        // Optional, and said so: the app records, cuts and exports without Claude (docs/decisions.md, 96).
-        Text("Optional. Run this once in a terminal, so Claude can cut what you record.")
+        // Optional, and said so: the app records, cuts and exports without an agent (docs/decisions.md, 96).
+        Text("Optional. Run this once in a terminal, so an agent can edit what you record.")
             .font(.callout).foregroundStyle(.secondary)
             .padding(.top, 6)
         HStack {
@@ -333,7 +333,7 @@ private func previewList(_ statuses: [AccessKind: AccessStatus], asked: Set<Acce
                        step: .access, press: { _ in }, go: { _ in }, startRecording: {})
 }
 
-#Preview("F-C · Models and Claude") {
+#Preview("F-C · Models and MCP") {
     AccessSetupContent(list: previewList([:]), step: .connect, press: { _ in }, go: { _ in }, startRecording: {})
 }
 

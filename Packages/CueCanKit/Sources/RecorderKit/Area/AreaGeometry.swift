@@ -61,6 +61,36 @@ public enum AreaGeometry {
         return clamped(centered, to: display)
     }
 
+    /// The area in a new shape, where it was and as zoomed in as it was: the same share of the largest
+    /// area its shape fits, around the same middle. An area at the largest size stays at the largest.
+    ///
+    /// The share is of the height, as the size menu's parts are, so text comes out as much bigger than at
+    /// the largest size as it did before.
+    ///
+    /// - Parameters:
+    ///   - frame: The area before the change, in AppKit's coordinates.
+    ///   - old: The shape it had.
+    ///   - desktop: The display's available desktop. An area inside it stays inside it; one pulled over
+    ///     the menu bar or the Dock is fitted to the whole display.
+    /// - Returns: Nil when no area of the new shape fits.
+    public static func reshaped(_ frame: CGRect, from old: CaptureArea.Ratio, to ratio: CaptureArea.Ratio,
+                                desktop: CGRect, display: CGRect) -> CGRect? {
+        let bounds = reaches(frame, past: desktop) ? display : desktop
+        guard let largest = CaptureArea.largest(ratio, fittingWidth: bounds.width, height: bounds.height) else { return nil }
+        var height = largest.heightPoints
+        if let oldLargest = CaptureArea.largest(old, fittingWidth: bounds.width, height: bounds.height),
+           Int(frame.height) < oldLargest.heightPoints {
+            let share = frame.height / Double(oldLargest.heightPoints)
+            // An even height, like every area's, and never smaller than one that can be dragged to.
+            let scaled = Int((Double(largest.heightPoints) * share / 2).rounded()) * 2
+            height = min(largest.heightPoints, max(scaled, Int(smallestHeight), 2))
+        }
+        let area = CaptureArea(ratio: ratio, heightPoints: height)
+        let size = CGSize(width: Double(area.widthPoints), height: Double(area.heightPoints))
+        return clamped(CGRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height),
+                       to: bounds)
+    }
+
     /// A corner dragged to resize an area while keeping its opposite corner fixed.
     public enum Corner: CaseIterable, Sendable {
         case bottomLeft, bottomRight, topLeft, topRight

@@ -28,9 +28,10 @@ public struct RecordedSource: Sendable, Equatable {
     public func add(to folder: ProjectFolder, format: VideoFormat?) throws -> Source {
         var added: Source?
         try folder.updateProject { project in
-            // A take with a screen was recorded for the format's layout, its shape (docs/decisions.md, 89).
+            // A take with both screen and camera was recorded for the format's layout (docs/decisions.md, 89).
+            let hasCamera = tracks.contains { $0.kind == .camera }
             var source = project.addSource(name: name, origin: .recorded, tracks: tracks, captureArea: captureArea,
-                                           layout: captureArea == nil ? nil : format?.layout)
+                                           layout: captureArea == nil || !hasCamera ? nil : format?.layout)
             if let index = project.sources.firstIndex(where: { $0.id == source.id }) {
                 source.screenLog = screenLog
                 let hasSound = source.track(.microphone) != nil || source.track(.systemAudio) != nil
