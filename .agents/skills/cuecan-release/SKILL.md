@@ -57,12 +57,14 @@ Every installed copy has these built in. Change one and existing copies stop upd
 
 The private half of the update key has no way back if it's lost. It never expires, and a new key can only be shipped in an update signed with the old one.
 
-## The beta's time limit
+## Official builds, source builds and the beta limit
 
-- The script stamps the day it runs into the app (`CUECAN_BUILT_ON`, which becomes `CueCanBuiltOn` in the Info.plist).
-- `ProjectKit.BetaExpiry` reads it. For 30 days the build records; after that, starting a recording shows an alert with an update button. What's already recorded still opens, edits and exports.
-- A build made in Xcode has no day and never expires.
-- **So a release has to follow within 30 days of the last,** or every copy stops recording until one does.
+- `scripts/release.sh` passes `CUECAN_BUILD_FLAGS="-DCUECAN_OFFICIAL_BUILD"` to `xcodebuild archive`. That enables Sparkle auto-updates (`BuildChannel.enablesAutoUpdates`) so only official Developer ID builds check `appcast.xml`.
+- A build compiled from Xcode leaves `CUECAN_BUILD_FLAGS` and `CUECAN_BUILT_ON` empty: Sparkle is never started (a self-compiled build has a different Apple Team ID and couldn't install official updates anyway) and the build never expires.
+- `scripts/release.sh` stamps the UTC day the release was tagged (`CUECAN_BUILT_ON`, which becomes `CueCanBuiltOn` in Info.plist; tagger date for annotated tags, commit date for lightweight tags).
+- `ProjectKit.BetaExpiry` reads it. For 30 days after that date the build records and edits; after that, Projects opens with an expiry banner, recording and editing are disabled, and existing projects open in an export-only view so every recording can still be previewed, exported and opened in Finder.
+- The `cuecan` helper reads the same stamp from the app around it: once it has passed, every MCP tool and command-line tool answers that the beta has expired. The app's own `--machine` calls still run, so export keeps working.
+- **So a beta release has to follow within 30 days of the last,** or every copy stops recording and editing until one does.
 
 Check a built app's stamp:
 

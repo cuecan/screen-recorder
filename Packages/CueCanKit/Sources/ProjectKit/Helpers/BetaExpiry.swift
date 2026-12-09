@@ -24,3 +24,27 @@ public struct BetaExpiry: Equatable, Sendable {
     /// Whether the build has stopped recording.
     public func hasEnded(at now: Date) -> Bool { now >= ends }
 }
+
+extension BetaExpiry {
+    /// The Info.plist key a release build's day is stamped under.
+    public static let infoKey = "CueCanBuiltOn"
+
+    /// The running copy's end, read from the app this process is part of: the app itself, or the app whose
+    /// `Contents/Helpers` holds this command-line helper. Nil when there's no app around it or it has no day.
+    public static var ofEnclosingApp: BetaExpiry? {
+        BetaExpiry(builtOn: Bundle.enclosingApp?.object(forInfoDictionaryKey: infoKey) as? String)
+    }
+}
+
+extension Bundle {
+    /// The `.app` this process runs in, whether it's the app or a helper inside it.
+    public static var enclosingApp: Bundle? {
+        if Bundle.main.bundleURL.pathExtension == "app" { return Bundle.main }
+        var current = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent()
+        while let dir = current, dir.path(percentEncoded: false) != "/" {
+            if dir.pathExtension == "app" { return Bundle(url: dir) }
+            current = dir.deletingLastPathComponent()
+        }
+        return nil
+    }
+}

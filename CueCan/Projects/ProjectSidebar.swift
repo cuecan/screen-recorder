@@ -36,7 +36,8 @@ struct ProjectSidebar: View {
                                 isConfirming: Binding(get: { confirming == take.url }, set: { confirming = $0 ? take.url : nil }),
                                 select: { selection = take.url },
                                 moveToTrash: { moveToTrash(take.url) },
-                                duplicate: { duplicate(take.url) }
+                                duplicate: { duplicate(take.url) },
+                                canDuplicate: !app.betaHasEnded
                             )
                             .id(take.url)
                             .task(id: take.thumbnailVersion) { thumbnails.request(take) }
@@ -58,6 +59,7 @@ struct ProjectSidebar: View {
                     Label("No recordings yet", systemImage: "video")
                 } actions: {
                     Button("New recording") { app.recorder.openSetup() }
+                        .disabled(app.betaHasEnded)
                 }
             }
         }
@@ -99,6 +101,7 @@ private struct TakeRow: View {
     let select: () -> Void
     let moveToTrash: () -> Void
     let duplicate: () -> Void
+    let canDuplicate: Bool
     @State private var isHovered = false
 
     private static let size = TakeThumbnails.size
@@ -134,8 +137,10 @@ private struct TakeRow: View {
         .onHover { isHovered = $0 }
         .help(problem ?? activity ?? (take.copyOf == nil ? "" : "A copy: its own edit, the same recordings"))
         .contextMenu {
-            Button("Duplicate", action: duplicate)
-                .help("A copy with its own edit, using the same recordings")
+            if canDuplicate {
+                Button("Duplicate", action: duplicate)
+                    .help("A copy with its own edit, using the same recordings")
+            }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([take.url]) }
             Divider()
             Button("Move to Trash…") { isConfirming = true }
@@ -146,7 +151,7 @@ private struct TakeRow: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, select)
         .accessibilityAction(named: "Move to the Trash") { isConfirming = true }
-        .accessibilityAction(named: "Duplicate", duplicate)
+        .accessibilityAction(named: "Duplicate") { if canDuplicate { duplicate() } }
     }
 
     private var thumbnail: some View {

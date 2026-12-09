@@ -25,4 +25,9 @@ import Testing
     @Test func ignoresSpacesAroundTheDay() {
         #expect(BetaExpiry(builtOn: " 2026-11-15 ") == BetaExpiry(builtOn: "2026-11-15"))
     }
+
+    @Test func aProcessOutsideCueCanHasNoEnd() {
+        // Whatever holds the test runner carries no build day, the same as `swift run cuecan`.
+        #expect(BetaExpiry.ofEnclosingApp == nil)
+    }
 }

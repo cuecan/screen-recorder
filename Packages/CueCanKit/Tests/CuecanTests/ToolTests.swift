@@ -12,7 +12,7 @@ private final class Workspace: Sendable {
     private let root: URL
     let library: ProjectLibrary
     let folder: ProjectFolder
-    var context: ToolContext { ToolContext(library: library, author: .agent("Claude")) }
+    var context: ToolContext { ToolContext(library: library, author: .agent("Claude"), betaExpiry: nil) }
     var path: Value { .string(folder.url.path(percentEncoded: false)) }
 
     init() throws {
@@ -630,5 +630,49 @@ private extension CallTool.Result {
         #expect(text.contains("c_5 plays plain"))
         report.modelProblem = "Smooth cut's model isn't on this Mac."
         #expect(CuecanCommand.smoothJoinSummary(report) == "Smooth cut's model isn't on this Mac.")
+    }
+}
+
+/// Once a beta has ended the tools stop with the editor (docs/decisions.md, 98).
+@Suite struct BetaGateTests {
+    private func context(_ workspace: Workspace, builtOn: String?) -> ToolContext {
+        ToolContext(library: workspace.library, author: .agent("Claude"), betaExpiry: BetaExpiry(builtOn: builtOn))
+    }
+
+    @Test func everyToolIsRefusedOnceTheBetaHasEnded() async throws {
+        let workspace = try Workspace()
+        let before = try workspace.folder.loadEdit()
+        let ended = context(workspace, builtOn: "2000-01-01")
+        for tool in ToolCatalog.all {
+            let result = await MCPServer.call(tool.name, arguments: ["project": workspace.path], context: ended)
+            #expect(result.isError == true, "\(tool.name) ran in an ended beta")
+            #expect(result.text == ToolError.betaEnded.localizedDescription)
+        }
+        #expect(try workspace.folder.loadEdit() == before)
+    }
+
+    @Test func toolsRunWhileTheBetaLastsAndInABuildWithNoDay() async throws {
+        let workspace = try Workspace()
+        let running = BetaExpiry.days - 1
+        let builtOn = Date.now.addingTimeInterval(-Double(running) * 24 * 60 * 60).formatted(.iso8601.year().month().day())
+        for context in [context(workspace, builtOn: builtOn), context(workspace, builtOn: nil)] {
+            let result = await MCPServer.call("get_transcript", arguments: ["project": workspace.path], context: context)
+            #expect(result.isError != true)
+        }
+    }
+
+    @Test func theGateFollowsTheClock() throws {
+        let workspace = try Workspace()
+        let context = context(workspace, builtOn: "2026-11-15")
+        try context.requireRunningBeta(at: try Date("2026-12-14T23:59:59Z", strategy: .iso8601))
+        #expect(throws: ToolError.betaEnded) {
+            try context.requireRunningBeta(at: try Date("2026-12-15T00:00:00Z", strategy: .iso8601))
+        }
+    }
+
+    @Test func theRefusalTellsAnAgentWhatToDo() {
+        let words = ToolError.betaEnded.localizedDescription
+        #expect(words.contains("expired"))
+        #expect(words.contains("update"))
     }
 }

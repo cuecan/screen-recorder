@@ -45,6 +45,7 @@ enum MCPServer {
             return CallTool.Result(content: [.text(text: ToolError.unknownTool(name).localizedDescription, annotations: nil, _meta: nil)], isError: true)
         }
         do {
+            try context.requireRunningBeta()
             let output = try await tool.run(ToolArguments(arguments), context: context)
             var content: [Tool.Content] = [.text(text: output.text, annotations: nil, _meta: nil)]
             content += output.images.map { .image(data: $0.data.base64EncodedString(), mimeType: $0.mimeType, annotations: nil, _meta: nil) }

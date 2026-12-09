@@ -125,7 +125,7 @@ public struct DiagnosticsReport: Codable, Equatable, Sendable {
         crashReports: URL = crashReportsDirectory,
         now: Date = .now
     ) -> DiagnosticsReport {
-        let resolvedBundle = appBundleURL.flatMap(Bundle.init(url:)) ?? enclosingAppBundle()
+        let resolvedBundle = appBundleURL.flatMap(Bundle.init(url:)) ?? Bundle.enclosingApp
         let info = resolvedBundle?.infoDictionary
         let builtOn = info?["CueCanBuiltOn"] as? String
         let trimmedBuiltOn = builtOn?.trimmingCharacters(in: .whitespaces)
@@ -326,17 +326,6 @@ public struct DiagnosticsReport: Codable, Equatable, Sendable {
     private static func formatVersion(of fileURL: URL) -> Int? {
         guard let data = try? Data(contentsOf: fileURL) else { return nil }
         return try? ProjectJSON.decoder.decode(FormatStamp.self, from: data).formatVersion
-    }
-
-    /// Finds the enclosing `.app` bundle, whether running inside the app or from `Contents/Helpers/cuecan`.
-    private static func enclosingAppBundle() -> Bundle? {
-        if Bundle.main.bundleURL.pathExtension == "app" { return Bundle.main }
-        var current = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent()
-        while let dir = current, dir.path(percentEncoded: false) != "/" {
-            if dir.pathExtension == "app" { return Bundle(url: dir) }
-            current = dir.deletingLastPathComponent()
-        }
-        return nil
     }
 
     private static func sysctlString(_ name: String) -> String? {

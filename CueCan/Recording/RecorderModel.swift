@@ -259,8 +259,13 @@ final class RecorderModel {
     func openSetup() {
         switch phase {
         case .idle:
-            // An ended beta records nothing new; what's recorded still opens (docs/decisions.md, 98).
-            if app?.stopsForEndedBeta() == true { return }
+            // An ended beta records nothing new; bring Projects forward so the expiry banner is visible
+            // (docs/decisions.md, 98).
+            if let app, app.refreshBetaExpiry() {
+                AppLog.shared.notice(.app, "recording held back: this beta build has expired")
+                app.showProjects()
+                return
+            }
             state = .settingUp
             problem = nil
             well = .preview

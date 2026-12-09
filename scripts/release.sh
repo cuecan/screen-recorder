@@ -40,9 +40,15 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 out="${OUT:-$root/build/release}"
 BUILD_BASE=200
 BUILD="${BUILD:-$((BUILD_BASE + $(git -C "$root" rev-list --count HEAD)))}"
-# The day the build is made, in UTC. The beta stops starting recordings 30 days after it
-# (docs/decisions.md, 98), so a release has to follow within that time.
-BUILT_ON="${BUILT_ON:-$(date -u +%Y-%m-%d)}"
+# The UTC day the release was tagged (using the tagger date for annotated tags, or the commit date for
+# lightweight tags). Beta builds expire 30 days after this date (docs/decisions.md, 98), even if a
+# release job is re-run later.
+tag_day="$(TZ=UTC git -C "$root" for-each-ref --points-at HEAD --sort=-taggerdate --format='%(taggerdate:format-local:%Y-%m-%d)' 'refs/tags/v*' 2>/dev/null | head -n1)"
+commit_day="$(TZ=UTC git -C "$root" log -1 --format=%cd --date=format-local:%Y-%m-%d HEAD 2>/dev/null || date -u +%Y-%m-%d)"
+BUILT_ON="${BUILT_ON:-${tag_day:-$commit_day}}"
+# Every official build defines CUECAN_OFFICIAL_BUILD so Sparkle auto-updates are enabled; self-compiled
+# Xcode builds leave it unset so they don't try to install updates signed by a different Apple team.
+BUILD_FLAGS="-DCUECAN_OFFICIAL_BUILD"
 archive="$out/CueCan.xcarchive"
 # Beside the output folder, not inside it: that folder is deleted on every run, and the packages would be
 # downloaded again each time.
@@ -77,6 +83,7 @@ xcodebuild -project "$root/CueCan.xcodeproj" -scheme CueCan -configuration Relea
     ARCHS=arm64 \
     CURRENT_PROJECT_VERSION="$BUILD" \
     CUECAN_BUILT_ON="$BUILT_ON" \
+    CUECAN_BUILD_FLAGS="$BUILD_FLAGS" \
     OTHER_CODE_SIGN_FLAGS="--timestamp" > "$out/archive.log" 2>&1 || {
         tail -40 "$out/archive.log"
         echo "The archive failed. The whole log is $out/archive.log" >&2

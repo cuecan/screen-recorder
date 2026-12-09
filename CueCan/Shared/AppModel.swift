@@ -19,15 +19,20 @@ final class AppModel {
     var timingTranscripts: [UUID: String] = [:]
     var normalizingPreviews: [UUID: String] = [:]
     @ObservationIgnored let dock = DockIconController()
-    /// Updates (docs/decisions.md, 91 and 97).
-    @ObservationIgnored let updater = AppUpdater()
+    /// Where updates and releases live when a beta expires.
+    static let websiteURL = URL(string: "https://cuecan.com") ?? URL(filePath: "/")
+    /// Updates (docs/decisions.md, 91, 97 and 100). Disabled in self-compiled builds.
+    @ObservationIgnored let updater = AppUpdater(enabled: BuildChannel.enablesAutoUpdates)
     /// The line of news from cuecan.com (docs/decisions.md, 97).
     let news = NewsModel()
-    /// When this build stops starting recordings (docs/decisions.md, 98); nil for a build from Xcode.
+    /// Whether this beta build has passed its 30-day window (docs/decisions.md, 98).
+    private(set) var betaHasEnded = AppModel.betaHasEndedNow
+
+    /// When this build stops recording and editing (docs/decisions.md, 98); nil for a build from Xcode.
     /// Read each time it's asked, so a day set while the app runs counts at once.
     var betaExpiry: BetaExpiry? { Self.builtOn.flatMap { BetaExpiry(builtOn: $0) } }
 
-    /// The day the build was made, from its Info.plist. A Debug build can be given one to try the ending,
+    /// The day the release was tagged, from its Info.plist. A Debug build can be given one to try the ending,
     /// with the `betaBuiltOn` default: set it from Xcode's debugger or Terminal.app, since a sandboxed
     /// agent shell can write somewhere the app doesn't read (the `cuecan-run-app` skill).
     private static var builtOn: String? {
@@ -37,24 +42,22 @@ final class AppModel {
         return Bundle.main.object(forInfoDictionaryKey: "CueCanBuiltOn") as? String
     }
 
+    private static var betaHasEndedNow: Bool {
+        builtOn.flatMap { BetaExpiry(builtOn: $0) }?.hasEnded(at: .now) ?? false
+    }
+
+    /// Recomputes `betaHasEnded` against the current time, so a copy left open past day 30 switches over.
+    @discardableResult
+    func refreshBetaExpiry() -> Bool {
+        let ended = Self.betaHasEndedNow
+        if betaHasEnded != ended { betaHasEnded = ended }
+        return ended
+    }
+
     /// What this launch opens on, the same answer for the scenes and the app delegate.
     static let launchScreen = LaunchScreen.first(
         needsAccessSetup: AccessSetupModel.isNeeded,
-        betaHasEnded: builtOn.flatMap { BetaExpiry(builtOn: $0) }?.hasEnded(at: .now) ?? false)
-
-    /// Says the beta has ended, if it has, and offers the update. True when it stood in the way.
-    func stopsForEndedBeta() -> Bool {
-        guard let betaExpiry, betaExpiry.hasEnded(at: .now) else { return false }
-        AppLog.shared.notice(.app, "recording held back: this beta build has expired")
-        let alert = NSAlert()
-        alert.messageText = "This beta version has expired"
-        alert.informativeText = "Update to keep recording."
-        alert.addButton(withTitle: "Check for Updates…")
-        alert.addButton(withTitle: "Cancel")
-        NSApp.activate()
-        if alert.runModal() == .alertFirstButtonReturn { updater.checkForUpdates() }
-        return true
-    }
+        betaHasEnded: betaHasEndedNow)
     @ObservationIgnored private(set) lazy var recorder = RecorderModel(app: self)
     /// The first-run setup window (docs/ui.md, board 11).
     let accessSetup = AccessSetupModel()
@@ -125,6 +128,7 @@ final class AppModel {
     /// Short that should be cut or look different from its video (docs/decisions.md, 77). The copy's folder
     /// shares the recordings' data on disk, so it costs almost no space.
     func duplicate(_ url: URL) {
+        guard !refreshBetaExpiry() else { return }
         // Processing is still writing the take's transcript and cleaned voice: copy it once it's whole.
         guard processing.activity[url] == nil else {
             showBackgroundTasks()

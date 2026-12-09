@@ -51,7 +51,7 @@ struct EditorExportSheet: View {
                     .font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Text("Uses the edit when you press Export. You can keep editing.")
+                Text(app.betaHasEnded ? "Exports your saved edit." : "Uses the edit when you press Export. You can keep editing.")
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)

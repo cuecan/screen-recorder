@@ -8,6 +8,7 @@ enum ToolError: Error, Equatable, LocalizedError {
     case unknownTool(String)
     case invalidJSON(String)
     case invalidValue(String, String)
+    case betaEnded
 
     var errorDescription: String? {
         switch self {
@@ -17,6 +18,7 @@ enum ToolError: Error, Equatable, LocalizedError {
         case .unknownTool(let name): "There's no tool called “\(name)”. Run `cuecan tools` to list them."
         case .invalidJSON(let reason): "The arguments aren't valid JSON: \(reason)"
         case .invalidValue(let name, let reason): "“\(name)”: \(reason)"
+        case .betaEnded: "This beta of CueCan has expired, so its tools are off. Ask the creator to update CueCan; they can still export from the app."
         }
     }
 }

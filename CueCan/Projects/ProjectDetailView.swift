@@ -6,6 +6,7 @@ import SwiftUI
 /// creator never selected a take; sidebar refreshes don't reopen the project on the main thread.
 struct ProjectDetailView: View {
     let url: URL
+    @Environment(AppModel.self) private var app
     @State private var state = ProjectOpenState.opening
     @State private var attempt = 0
 
@@ -13,7 +14,11 @@ struct ProjectDetailView: View {
         Group {
             switch state {
             case .opened(let folder):
-                EditorView(folder: folder)
+                if app.betaHasEnded {
+                    ExpiredProjectView(folder: folder)
+                } else {
+                    EditorView(folder: folder)
+                }
             case .failed(let problem):
                 ContentUnavailableView {
                     Label("Couldn’t open this recording", systemImage: "exclamationmark.triangle")

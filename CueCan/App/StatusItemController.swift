@@ -37,6 +37,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func clicked() {
+        app.refreshBetaExpiry()
         let menu = NSMenu()
         menu.delegate = self
         menu.autoenablesItems = false
@@ -56,13 +57,15 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(menuItem("Background tasks…", symbol: "checklist", key: "9", modifiers: .command) { [app] in app.showBackgroundTasks() })
         menu.addItem(menuItem("Settings…", key: ",", modifiers: .command) { [app] in app.showSettings() })
-        let update = menuItem("Check for Updates…", key: "", modifiers: []) { [app] in
-            // The menu bar app is rarely in front, and Sparkle's window would open behind the others.
-            NSApp.activate()
-            app.updater.checkForUpdates()
+        if app.updater.isEnabled {
+            let update = menuItem("Check for Updates…", key: "", modifiers: []) { [app] in
+                // The menu bar app is rarely in front, and Sparkle's window would open behind the others.
+                NSApp.activate()
+                app.updater.checkForUpdates()
+            }
+            update.isEnabled = app.updater.canCheckForUpdates
+            menu.addItem(update)
         }
-        update.isEnabled = app.updater.canCheckForUpdates
-        menu.addItem(update)
         #if DEBUG
         if !OverlayPanel.isVisibleToScreenshots {
             menu.addItem(.separator())
@@ -90,9 +93,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private func addStartItems(to menu: NSMenu) {
         let command = RecordingCommand.newRecording
-        menu.addItem(menuItem(command.title, symbol: command.systemImage, key: command.menuKeyEquivalent, modifiers: RecordingCommand.modifiers) { [app] in
+        let newRecording = menuItem(command.title, symbol: command.systemImage, key: command.menuKeyEquivalent, modifiers: RecordingCommand.modifiers) { [app] in
             command.perform(in: app)
-        })
+        }
+        newRecording.isEnabled = !app.betaHasEnded
+        menu.addItem(newRecording)
         menu.addItem(.separator())
         menu.addItem(menuItem("Show projects", key: "0", modifiers: .command) { [app] in app.showProjects() })
         menu.addItem(menuItem("Open last project", key: "z", modifiers: [.option, .command]) { [app] in app.openLastProject() })

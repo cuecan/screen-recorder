@@ -149,7 +149,10 @@ enum CuecanCommand {
                 print(usage)
             default:
                 guard let tool = ToolCatalog.tool(named: command) else { throw ToolError.unknownTool(command) }
-                let output = try await tool.run(ToolArguments(try parse(rest)), context: ToolContext(author: .commandLine("cuecan")))
+                let context = ToolContext(author: .commandLine("cuecan"))
+                // The app exports through `--machine`, which an ended beta still allows.
+                if !machine { try context.requireRunningBeta() }
+                let output = try await tool.run(ToolArguments(try parse(rest)), context: context)
                 if machine {
                     guard let result = output.exported else { throw ToolError.invalidValue("--machine", "this command has no structured result.") }
                     try emit(.exported(result))

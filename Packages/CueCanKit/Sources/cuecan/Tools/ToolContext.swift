@@ -15,12 +15,22 @@ struct ToolContext: Sendable {
     /// Smooth cut's model helper and weights (docs/decisions.md, 102); overridden in tests with a stand-in.
     var smoothCut: SmoothCutHelper
 
+    /// When this copy's beta ends (docs/decisions.md, 98); nil for a build with no day. Overridden in tests.
+    var betaExpiry: BetaExpiry?
+
     init(library: ProjectLibrary = ProjectLibrary(), author: EditAuthor = .agent("Claude"), log: AppLog = .shared,
-         smoothCut: SmoothCutHelper = .locate()) {
+         smoothCut: SmoothCutHelper = .locate(), betaExpiry: BetaExpiry? = .ofEnclosingApp) {
+        self.betaExpiry = betaExpiry
         self.library = library
         self.author = author
         self.log = log
         self.smoothCut = smoothCut
+    }
+
+    /// Refuses once the beta has ended: an agent and the command line stop with the editor, while the app's
+    /// own exports, which run the helper with `--machine`, carry on.
+    func requireRunningBeta(at now: Date = .now) throws {
+        if betaExpiry?.hasEnded(at: now) == true { throw ToolError.betaEnded }
     }
 
     func folder(_ arguments: ToolArguments) throws -> ProjectFolder {

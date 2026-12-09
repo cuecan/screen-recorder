@@ -49,7 +49,7 @@ continue
 | Key | Type | What it does |
 | --- | --- | --- |
 | `VisibleToScreenshots` | Bool, Debug builds | The overlay panels are left out of screen capture, so a screenshot can't see them. This lets them be seen. It applies to panels made after it's set: set it before opening the setup bar. |
-| `betaBuiltOn` | String, Debug builds | A build day in the form `2026-01-01`. A day more than 30 days back shows what an expired beta does. It's read each time a recording starts, so no relaunch is needed. |
+| `betaBuiltOn` | String, Debug builds | A build day in the form `2026-01-01`. A day more than 30 days back shows the expired beta banner, disables recording/editing, and opens projects in export-only mode. Refreshed when the app activates, so no relaunch is needed. |
 | `accessSetupDone` | Bool | Remove it to get the first-run setup back. |
 
 ## The console

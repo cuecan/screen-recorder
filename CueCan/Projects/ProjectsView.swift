@@ -37,9 +37,15 @@ struct ProjectsView: View {
                 ProjectDetailView(url: url)
                     .id(url)
             } else {
-                // Nothing to explain: the sidebar is beside it.
+                // Nothing to explain: the sidebar (and expiry banner, when ended) is beside it.
                 Button("New recording") { app.recorder.openSetup() }
+                    .disabled(app.betaHasEnded)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if app.betaHasEnded {
+                ExpiredBetaBanner()
             }
         }
         .toolbar {
@@ -52,7 +58,7 @@ struct ProjectsView: View {
                     .tint(.red)
                 } else {
                     Button("New recording", systemImage: "record.circle") { app.recorder.openSetup() }
-                        .disabled(app.recorder.phase != .idle && app.recorder.phase != .settingUp)
+                        .disabled(app.betaHasEnded || (app.recorder.phase != .idle && app.recorder.phase != .settingUp))
                 }
             }
         }
@@ -80,6 +86,7 @@ struct ProjectsView: View {
         .task(id: app.libraryRevision) {
             app.openWindow = openWindow
             app.openSettings = openSettings
+            app.refreshBetaExpiry()
             await reload()
         }
         .task {
@@ -128,6 +135,41 @@ struct ProjectsView: View {
                 trashProblem = error.localizedDescription
             }
             await reload()
+        }
+    }
+}
+
+/// Top banner shown in Projects once a beta build passes its 30-day window (docs/decisions.md, 98).
+private struct ExpiredBetaBanner: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Image(systemName: "clock.badge.exclamationmark")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("This beta has expired")
+                        .font(.callout.weight(.semibold))
+                    Text("Update to keep recording and editing. Your projects can still be exported.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 12)
+                if app.updater.isEnabled {
+                    Button("Check for Updates…") { app.updater.checkForUpdates() }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .disabled(!app.updater.canCheckForUpdates)
+                }
+                Button("Open cuecan.com") { NSWorkspace.shared.open(AppModel.websiteURL) }
+                    .controlSize(.small)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.bar)
+            Divider()
         }
     }
 }

@@ -88,13 +88,23 @@ private struct RecordingSettings: View {
                     Text("Access")
                     Text("Camera, microphone, screen recording and Accessibility.")
                 }
-                // docs/decisions.md, 97.
-                Toggle(isOn: $checksAutomatically) {
-                    Text("Check for updates and news")
-                    Text("From cuecan.com, about once a day.")
-                }
-                .onChange(of: checksAutomatically) { _, isOn in
-                    if app.updater.checksAutomatically != isOn { app.updater.checksAutomatically = isOn }
+                // docs/decisions.md, 97 and 100.
+                if app.updater.isEnabled {
+                    Toggle(isOn: $checksAutomatically) {
+                        Text("Check for updates and news")
+                        Text("From cuecan.com, about once a day.")
+                    }
+                    .onChange(of: checksAutomatically) { _, isOn in
+                        if app.updater.checksAutomatically != isOn { app.updater.checksAutomatically = isOn }
+                    }
+                } else {
+                    LabeledContent {
+                        Text("Source build")
+                            .foregroundStyle(.secondary)
+                    } label: {
+                        Text("Updates")
+                        Text("Pull from GitHub and rebuild in Xcode to update.")
+                    }
                 }
             }
         }

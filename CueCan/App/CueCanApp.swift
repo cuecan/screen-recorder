@@ -29,12 +29,13 @@ struct CueCanApp: App {
                 let command = RecordingCommand.newRecording
                 Button(command.title) { command.perform(in: delegate.app) }
                     .keyboardShortcut(command.shortcut)
+                    .disabled(delegate.app.betaHasEnded)
                 Button("Open last project") { delegate.app.openLastProject() }
                     .keyboardShortcut("z", modifiers: [.option, .command])
                 // A copy of the open take with its own edit, over the same recordings (docs/decisions.md, 77).
                 Button("Duplicate") { if let url = delegate.app.openProject { delegate.app.duplicate(url) } }
                     .keyboardShortcut("d", modifiers: .command)
-                    .disabled(delegate.app.openProject == nil)
+                    .disabled(delegate.app.openProject == nil || delegate.app.betaHasEnded)
             }
             CommandGroup(after: .windowArrangement) {
                 Button("Background Tasks") { delegate.app.showBackgroundTasks() }
@@ -84,6 +85,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        app.refreshBetaExpiry()
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         AppLog.shared.quit()
     }
@@ -99,7 +104,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let version = info?["CFBundleShortVersionString"] as? String ?? "unknown"
         let build = info?["CFBundleVersion"] as? String ?? "unknown"
         let access = AccessKind.allCases.map { "\($0.rawValue)=\(SystemAccess.status(of: $0))" }.joined(separator: ", ")
-        log.launched("CueCan \(version) (\(build)), macOS \(ProcessInfo.processInfo.operatingSystemVersionString), \(access), displays=\(NSScreen.screens.count)")
+        let channel = BuildChannel.isOfficial ? "official" : "source"
+        log.launched("CueCan \(version) (\(build)) [\(channel)], macOS \(ProcessInfo.processInfo.operatingSystemVersionString), \(access), displays=\(NSScreen.screens.count)")
     }
 
     /// Xcode sets this in an app it launches to run a test bundle inside.
