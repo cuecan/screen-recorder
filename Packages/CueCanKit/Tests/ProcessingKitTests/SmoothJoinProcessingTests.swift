@@ -16,8 +16,12 @@ import Testing
     // MARK: - The splice
 
     /// Speech-like noise: a seeded random walk through a few harmonics, so cross-correlation has one clear peak.
-    static func voice(seconds: Double, seed: UInt64 = 1) -> [Float] {
-        var generator = SeededGenerator(seed: seed)
+    /// Made once, 6 s long; a shorter one is its start.
+    static func voice(seconds: Double) -> [Float] { Array(sixSeconds.prefix(Int(seconds * rate))) }
+
+    private static let sixSeconds: [Float] = {
+        let seconds = 6.0
+        var generator = SeededGenerator(seed: 1)
         let count = Int(seconds * rate)
         var samples = [Float](repeating: 0, count: count)
         var phase = 0.0
@@ -29,7 +33,7 @@ import Testing
             samples[index] = Float(0.2 * sin(phase) + 0.08 * sin(3 * phase) + 0.02 * noise)
         }
         return samples
-    }
+    }()
 
     @Test func aGeneratedWindowThatMatchesGivesTheOriginalSeam() {
         let original = Self.voice(seconds: 4)

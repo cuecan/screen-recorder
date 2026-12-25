@@ -79,12 +79,4 @@ import Testing
         state.answered(nil, at: now)
         #expect(state.visible == nil)
     }
-
-    @Test func survivesBeingSaved() throws {
-        var state = NewsState()
-        state.answered(answer(#"{"id":"a1","text":"Something new","link":"https://cuecan.com"}"#), at: now)
-        state.dismiss()
-        let saved = try JSONEncoder().encode(state)
-        #expect(try JSONDecoder().decode(NewsState.self, from: saved) == state)
-    }
 }

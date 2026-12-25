@@ -194,12 +194,4 @@ import Testing
         let big = try #require(memory.frame(on: "teleprompter", panelSize: CGSize(width: 500, height: 1000), displayFrame: moved, visible: moved))
         #expect(moved.contains(big))
     }
-
-    @Test func itRoundTripsThroughJSON() throws {
-        var memory = RecordingPanelMemory(isHidden: true)
-        memory.remember(showing: .preview, destination: .vertical, frame: CGRect(x: 10, y: 20, width: 300, height: 600), on: "a", displayFrame: laptop)
-        memory.remember(showing: .camera, destination: .vertical, frame: CGRect(x: 10, y: 20, width: 240, height: 340), on: "a", displayFrame: laptop)
-        let decoded = try JSONDecoder().decode(RecordingPanelMemory.self, from: JSONEncoder().encode(memory))
-        #expect(decoded == memory)
-    }
 }

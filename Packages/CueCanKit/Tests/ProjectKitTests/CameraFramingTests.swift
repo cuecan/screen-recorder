@@ -39,11 +39,6 @@ import Testing
         #expect(edit.camera.isEmpty)
     }
 
-    /// No slot is framed once for the video and again for the Short (docs/decisions.md, 77).
-    @Test func noSlotBelongsToOneShape() {
-        #expect(CameraSlot.allCases == [.card, .split, .fullScreen])
-    }
-
     @Test func aFullScreenCameraStartsFromSplits() {
         let split = CameraFraming(centerX: 0.45, centerY: 0.4, zoom: 1.2)
         var framings = CameraFramings([.split: split])

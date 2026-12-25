@@ -51,7 +51,8 @@ struct FrameReadTaskTests {
         let native = NativeBlock(phase: phase)
         let safety = Task.detached { try? await Task.sleep(for: .seconds(5)); native.release() }
         defer { native.release(); safety.cancel() }
-        let request = Task { try await FrameReadTask.run(limit: limit, timeout: .milliseconds(20)) { try native.extract(hasStopped: $0) } }
+        // Long enough for the read to have started on a busy Mac: one that times out first never blocks.
+        let request = Task { try await FrameReadTask.run(limit: limit, timeout: .seconds(1)) { try native.extract(hasStopped: $0) } }
         await native.waitUntilEntered()
         await #expect(throws: RenderError.self) { try await request.value }
         #expect(limit.activeCount == 1, "Returning to the caller must not release a native worker that is still blocked.")

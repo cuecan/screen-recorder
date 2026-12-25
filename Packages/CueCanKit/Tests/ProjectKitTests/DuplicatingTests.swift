@@ -68,12 +68,10 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: copy.url(for: .recordings).appending(path: "screen.mov").path(percentEncoded: false)))
     }
 
-    @Test func aCopyStartsWithoutTheOriginalsExportsOrLock() throws {
+    @Test func aCopyStartsWithoutTheOriginalsExports() throws {
         let original = try take()
         let copy = try library.duplicate(original)
         #expect(try FileManager.default.contentsOfDirectory(atPath: copy.url(for: .exports).path(percentEncoded: false)).isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: copy.url.appending(path: ProjectFolder.lockFileName).path(percentEncoded: false))
-            || (try? copy.withLock { true }) == true)
     }
 
     @Test func copiesAreNumberedAndNamedAfterTheOriginal() throws {
@@ -90,11 +88,5 @@ import Testing
     @Test func aTakenDestinationIsRefused() throws {
         let original = try take()
         #expect(throws: ProjectFolderError.alreadyAProject(original.url)) { try original.duplicate(to: original.url, title: "Again") }
-    }
-
-    @Test func theEditorsShapeRoundTrips() throws {
-        let state = EditorState(playhead: 1, shape: .vertical)
-        #expect(try JSONDecoder().decode(EditorState.self, from: JSONEncoder().encode(state)).shape == .vertical)
-        #expect(try JSONDecoder().decode(EditorState.self, from: JSONEncoder().encode(EditorState())).shape == nil)
     }
 }

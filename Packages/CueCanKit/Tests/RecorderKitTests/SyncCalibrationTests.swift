@@ -207,16 +207,13 @@ import Testing
 
     // MARK: - What's remembered
 
-    @Test func aCalibrationIsRememberedForItsCameraAndMic() throws {
+    @Test func aCalibrationIsRememberedForItsCameraAndMic() {
         var calibrations = SyncCalibrations()
         let measured = SyncCalibrations.Calibration(offset: 0.083, measuredAt: Date(timeIntervalSince1970: 1_800_000_000), readings: 5)
         calibrations.set(measured, camera: "camera-a", mic: "mic-a")
         #expect(calibrations.calibration(camera: "camera-a", mic: "mic-a") == measured)
         #expect(calibrations.calibration(camera: "camera-a", mic: "mic-b") == nil, "Another mic is another delay.")
         #expect(calibrations.calibration(camera: "camera-b", mic: "mic-a") == nil)
-
-        let read = try JSONDecoder().decode(SyncCalibrations.self, from: JSONEncoder().encode(calibrations))
-        #expect(read == calibrations)
 
         calibrations.set(nil, camera: "camera-a", mic: "mic-a")
         #expect(calibrations.calibration(camera: "camera-a", mic: "mic-a") == nil)

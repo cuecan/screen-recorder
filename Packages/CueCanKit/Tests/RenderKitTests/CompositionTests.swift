@@ -8,7 +8,7 @@ import ProjectKit
 @testable import RenderKit
 
 /// The composition end to end on synthetic files: a red 32:27 screen, a blue camera and a tone for the mic.
-@Suite(.serialized) struct CompositionTests {
+@Suite struct CompositionTests {
     let folder: ProjectFolder
 
     init() async throws {

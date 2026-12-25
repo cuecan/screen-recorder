@@ -65,7 +65,7 @@ log stream --level debug --predicate 'subsystem == "com.jelled.CueCan"'
 ## Tests that run in the app
 
 - `CueCanTests` holds unit tests for code that has to live in the app. They run with the app as their host.
-- `CueCanUITests` has only the template's launch tests. They show that the app launches and nothing more.
+- `CueCanUITests` has only the template's launch test. It shows that the app launches and nothing more.
 - A test bundle loads only if it's signed the same way as the app: both with your team, or both ad hoc.
 - The package's tests don't need the app: `swift test` in `Packages/CueCanKit`.
 

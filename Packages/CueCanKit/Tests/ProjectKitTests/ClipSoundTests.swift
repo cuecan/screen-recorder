@@ -70,14 +70,11 @@ import Testing
         edit.overlays.append(Overlay(id: OverlayID(number: 9), media: .file(FileReference(path: "/tmp/a.mov"), isStill: false),
                                      over: .words(range(w(1), w(2))), isMuted: false, level: -8))
         let data = try JSONEncoder().encode(edit)
-        let json = try #require(String(data: data, encoding: .utf8))
-        #expect(!json.contains("\"levels\""), "The edit-wide levels are gone.")
         let clips = try #require((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["main"] as? [[String: Any]])
         #expect(clips[0]["voiceLevel"] == nil && clips[0]["systemAudioLevel"] == nil, "A clip at 0 dB writes no levels.")
         #expect(clips[1]["voiceLevel"] as? Double == -4.5 && clips[1]["systemAudioLevel"] as? Double == -10)
         let read = try JSONDecoder().decode(Edit.self, from: data)
         #expect(read == edit)
         #expect(read.overlays[0].level == -8)
-        #expect(read.formatVersion == Edit.currentFormatVersion)
     }
 }

@@ -52,7 +52,13 @@ let package = Package(
         .target(name: "RenderKit", dependencies: ["ProjectKit"]),
         // What runs on its own after a recording: transcribing, and cleaning each mic source
         // into `audio/`. It sits on top of AudioKit and TranscribeKit, so neither depends on the other for it.
-        .target(name: "ProcessingKit", dependencies: ["ProjectKit", "AudioKit", "TranscribeKit"]),
+        // Optimized in Debug for the same reason as AudioKit: lining up one smoothed cut's seam compares
+        // about nine million samples, over a second of work unoptimized.
+        .target(
+            name: "ProcessingKit",
+            dependencies: ["ProjectKit", "AudioKit", "TranscribeKit"],
+            swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]
+        ),
         // The app's updater, a thin layer on Sparkle. It depends on nothing else here.
         .target(name: "UpdateKit", dependencies: [.product(name: "Sparkle", package: "Sparkle")]),
         .executableTarget(

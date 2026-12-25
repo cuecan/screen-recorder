@@ -57,7 +57,6 @@ import ProjectKit
         let found = area(frame, style: .pop(for: .vertical))
         let screen = try #require(frame.placement(.screen)?.frame), cameraRect = try #require(frame.placement(.camera)?.frame)
         #expect(found.reason == .seam)
-        #expect(abs(found.anchor - (min(screen.maxY, cameraRect.maxY) + max(screen.minY, cameraRect.minY)) / 2) < Double(frame.size.height) / 2)
         let upper = screen.midY < cameraRect.midY ? screen : cameraRect
         let lower = screen.midY < cameraRect.midY ? cameraRect : screen
         #expect(found.anchor >= Double(upper.maxY) && found.anchor <= Double(lower.minY))

@@ -16,72 +16,86 @@ enum SyntheticMedia {
     static let green = Color(red: 0, green: 255, blue: 0)
 
     static func writeVideo(_ color: Color, width: Int, height: Int, seconds: Double, to url: URL) async throws {
-        try await writeVideo(width: width, height: height, seconds: seconds, to: url) { _, _ in color }
+        try await writeVideo("solid \(color)", width: width, height: height, seconds: seconds, to: url) { _, _ in color }
     }
 
     /// Four known regions make static crops observable instead of testing them on a solid image.
     static func writeQuadrants(width: Int, height: Int, seconds: Double, to url: URL) async throws {
-        try await writeVideo(width: width, height: height, seconds: seconds, to: url) { x, y in
+        try await writeVideo("quadrants", width: width, height: height, seconds: seconds, to: url) { x, y in
             if y < height / 2 { return x < width / 2 ? red : blue }
             return x < width / 2 ? green : Color(red: 255, green: 255, blue: 255)
         }
     }
 
-    private static func writeVideo(width: Int, height: Int, seconds: Double, to url: URL, colorAt: (Int, Int) -> Color) async throws {
-        // These fixtures are static pictures. Build the known pixels once, then copy them into each
-        // buffer; evaluating a closure per pixel per frame makes the full render suite needlessly slow.
-        let visibleRowBytes = width * 4
-        var picture = Data(count: visibleRowBytes * height)
-        picture.withUnsafeMutableBytes { raw in
-            let bytes = raw.bindMemory(to: UInt8.self)
+    /// Every test builds a project of its own, but most ask for the same few pictures. Each is encoded once
+    /// in a run and copied after that: encoding them again for every test took most of the suite's time.
+    private static let encoded = EncodedVideos()
+
+    private static func writeVideo(_ pattern: String, width: Int, height: Int, seconds: Double, to url: URL,
+                                   colorAt: @escaping @Sendable (Int, Int) -> Color) async throws {
+        let original = try await encoded.url(for: "\(pattern) \(width)x\(height) \(seconds)") { file in
+            try await encodeVideo(width: width, height: height, seconds: seconds, to: file, colorAt: colorAt)
+        }
+        try FileManager.default.copyItem(at: original, to: url)
+    }
+
+    private actor EncodedVideos {
+        private var videos: [String: Task<URL, any Error>] = [:]
+
+        func url(for key: String, encode: @escaping @Sendable (URL) async throws -> Void) async throws -> URL {
+            if let video = videos[key] { return try await video.value }
+            let video = Task {
+                let file = FileManager.default.temporaryDirectory.appending(path: "cuecan-fixture-\(UUID().uuidString).mov")
+                try await encode(file)
+                return file
+            }
+            videos[key] = video
+            return try await video.value
+        }
+    }
+
+    private static func encodeVideo(width: Int, height: Int, seconds: Double, to url: URL, colorAt: (Int, Int) -> Color) async throws {
+        // These fixtures are static pictures, so one buffer is drawn and appended for every frame.
+        var made: CVPixelBuffer?
+        let attributes: [String: Any] = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()]
+        CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, attributes as CFDictionary, &made)
+        guard let picture = made else { throw WriteError(reason: "no \(width)x\(height) pixel buffer") }
+        CVPixelBufferLockBaseAddress(picture, [])
+        if let base = CVPixelBufferGetBaseAddress(picture)?.assumingMemoryBound(to: UInt8.self) {
+            let rowBytes = CVPixelBufferGetBytesPerRow(picture)
             for y in 0..<height {
                 for x in 0..<width {
-                    let offset = y * visibleRowBytes + x * 4
+                    let offset = y * rowBytes + x * 4
                     let color = colorAt(x, y)
-                    bytes[offset] = color.blue; bytes[offset + 1] = color.green
-                    bytes[offset + 2] = color.red; bytes[offset + 3] = 255
+                    base[offset] = color.blue; base[offset + 1] = color.green
+                    base[offset + 2] = color.red; base[offset + 3] = 255
                 }
             }
         }
+        CVPixelBufferUnlockBaseAddress(picture, [])
+
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let input = AVAssetWriterInput(
             mediaType: .video,
             outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height]
         )
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(
-            assetWriterInput: input,
-            sourcePixelBufferAttributes: [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-                kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
-            ]
-        )
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
         writer.add(input)
-        writer.startWriting()
+        guard writer.startWriting() else { throw WriteError(reason: "\(String(describing: writer.error))") }
         writer.startSession(atSourceTime: .zero)
-        let frames = Int(seconds * 30)
-        for frame in 0..<frames {
-            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(2)) }
-            guard let pool = adaptor.pixelBufferPool else { break }
-            var buffer: CVPixelBuffer?
-            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
-            guard let buffer else { continue }
-            CVPixelBufferLockBaseAddress(buffer, [])
-            if let base = CVPixelBufferGetBaseAddress(buffer) {
-                let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
-                picture.withUnsafeBytes { pixels in
-                    if let source = pixels.baseAddress {
-                        for y in 0..<height {
-                            base.advanced(by: y * rowBytes).copyMemory(from: source.advanced(by: y * visibleRowBytes), byteCount: visibleRowBytes)
-                        }
-                    }
-                }
+        for frame in 0..<Int(seconds * 30) {
+            while !input.isReadyForMoreMediaData, writer.status == .writing { try await Task.sleep(for: .milliseconds(2)) }
+            guard adaptor.append(picture, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 30)) else {
+                throw WriteError(reason: "frame \(frame): \(String(describing: writer.error))")
             }
-            CVPixelBufferUnlockBaseAddress(buffer, [])
-            adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 30))
         }
         input.markAsFinished()
         await writer.finishWriting()
+        guard writer.status == .completed else { throw WriteError(reason: "\(String(describing: writer.error))") }
     }
+
+    /// The fixture couldn't be written, which says nothing about the code under test.
+    struct WriteError: Error { let reason: String }
 
     static func writeTone(seconds: Double, frequency: Double = 220, amplitude: Float = 0.1, to url: URL) throws {
         let rate = 48_000.0

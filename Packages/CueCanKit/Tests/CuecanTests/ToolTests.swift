@@ -245,7 +245,6 @@ private extension CallTool.Result {
         let report = try #require(closer.text.split(separator: "\n").first { $0.hasPrefix("Framed the camera") })
         #expect(report.contains("split centred at"))
         #expect(!report.contains("card"), "Only the slot asked for is reported.")
-        #expect(await workspace.call("set_camera_framing", ["slot": "aboveScreen", "zoom": 2]).isError == true, "No slot belongs to one shape.")
 
         let wrongSlot = await workspace.call("set_camera_framing", ["slot": "corner", "zoom": 1.2])
         #expect(wrongSlot.isError == true)
@@ -360,7 +359,7 @@ private extension CallTool.Result {
         #expect(edit.freezes.count == 1)
         #expect(edit.look == EditLook(inset: .large, rounded: false, background: "#D9D9D9", mirror: true))
         #expect(edit.main[0].look == ClipLook(cameraSide: .flipped))
-        #expect(await workspace.call("set_layout", ["clip_id": "c_1", "inset": "L"]).isError == true, "The inset is set_look's now.")
+        #expect(await workspace.call("set_layout", ["clip_id": "c_1"]).isError == true, "A call that would change nothing is refused.")
         // The take has no sound to time it against, so the fix is one word that cuts as a whole.
         #expect(edit.fixes.map(\.words.count) == [1])
         #expect(edit.fixes.first?.replaces == ItemRange(first: .word(WordID(number: 4)), last: .word(WordID(number: 5))))

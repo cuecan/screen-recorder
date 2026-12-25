@@ -15,8 +15,8 @@ import ProjectKit
 @Suite(.serialized) struct CaptionPerformanceTests {
     static let seconds = 4.0
 
-    @Test func compositorAndPlaybackWithCaptionsOnAndOff() async throws {
-        guard ProcessInfo.processInfo.environment["CUECAN_BENCH"] != nil else { return }
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CUECAN_BENCH"] != nil))
+    func compositorAndPlaybackWithCaptionsOnAndOff() async throws {
         let folder = try await Self.makeTake()
         print("Load average at start: \(Self.loadAverage())")
         for (name, outputs, scale) in [("1080p video", [OutputShape.landscape], 1.0), ("editor, video and Short side by side at 1080", [.landscape, .vertical], 1.0),

@@ -7,7 +7,10 @@ import ProjectKit
 import Testing
 @testable import RenderKit
 
-struct FrameGrabberCancellationTests {
+/// Cancelled reads keep their slots until the decoder lets go. On a busy Mac these can hold every slot
+/// `FrameGrabber` has, and it then refuses a read until one is free, as it should. So a refusal is fine here,
+/// and only slots that never come back fail. One test at a time, to leave the other suites their slots.
+@Suite(.serialized) struct FrameGrabberCancellationTests {
     @Test func cancellingConcurrentPosterReadsLeavesFreshReadersUsable() async throws {
         let (folder, inputs) = try await fixture()
         defer { try? FileManager.default.removeItem(at: folder.url) }
@@ -23,7 +26,7 @@ struct FrameGrabberCancellationTests {
                         do {
                             _ = try await read.value
                             Issue.record("A cancelled multi-frame read must report cancellation.")
-                        } catch is CancellationError { }
+                        } catch is CancellationError { } catch is FrameReadTask.CapacityError { }
                         try await checkFreshFrame(inputs)
                     }
                 }
@@ -44,7 +47,10 @@ struct FrameGrabberCancellationTests {
                         let read = Task { try await FrameGrabber.stills(of: built, at: Array(repeating: 0.5, count: 500)) }
                         try await Task.sleep(for: .milliseconds([10, 20, 50, 100][index % 4]))
                         read.cancel()
-                        await #expect(throws: CancellationError.self) { try await read.value }
+                        do {
+                            _ = try await read.value
+                            Issue.record("A cancelled multi-frame read must report cancellation.")
+                        } catch is CancellationError { } catch is FrameReadTask.CapacityError { }
                         try await checkFreshFrame(inputs)
                     }
                 }
@@ -55,7 +61,16 @@ struct FrameGrabberCancellationTests {
 
     private func checkFreshFrame(_ inputs: RenderInputs) async throws {
         let fresh = try await CompositionBuilder.build(inputs, output: .landscape, scale: 0.25)
-        let still = try #require(try await FrameGrabber.stills(of: fresh, at: [0.5], maximumWidth: 480).first)
+        let deadline = ContinuousClock.now + .seconds(10)
+        var stills: [Still] = []
+        while stills.isEmpty {
+            do { stills = try await FrameGrabber.stills(of: fresh, at: [0.5], maximumWidth: 480) }
+            catch let busy as FrameReadTask.CapacityError {
+                guard ContinuousClock.now < deadline else { throw busy }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        let still = try #require(stills.first)
         #expect(SyntheticMedia.pixel(still.jpeg, x: 240, y: 135)?.isClose(to: SyntheticMedia.red) == true)
     }
 

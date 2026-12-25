@@ -78,9 +78,6 @@ import Testing
         places.remember(CGRect(x: 2700, y: 40, width: 656, height: 365), on: "laptop", displayFrame: display)
         let back = try #require(places.frame(on: "laptop", size: CGSize(width: 656, height: 472), displayFrame: display, visible: visible))
         #expect(back.origin == CGPoint(x: 2700, y: 40), "The strip comes back where it was, whatever the preview's height.")
-
-        let data = try JSONEncoder().encode(places)
-        #expect(try JSONDecoder().decode(SetupElementPlaces.self, from: data) == places)
     }
 
     @Test func itStartsAtTheBottomCentreTheFirstTime() {

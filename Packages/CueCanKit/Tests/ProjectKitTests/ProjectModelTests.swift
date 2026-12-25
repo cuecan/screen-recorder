@@ -37,8 +37,6 @@ import Testing
                 TakeLayout.shares(for: destination).contains(ratio) || TakeLayout.card(.bubble).captureRatio(for: destination) == ratio
             }
         }, "Every shape is some layout's.")
-        #expect(CaptureArea.Ratio(rawValue: "6:5") == nil)
-        #expect(CaptureArea.Ratio(rawValue: "3:2") == nil)
     }
 
     /// Landscape with a small camera defaults to the largest 16:9 area the display fits.

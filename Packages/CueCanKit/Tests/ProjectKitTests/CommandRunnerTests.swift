@@ -2,7 +2,6 @@
 // Source-available (CueCan Source-Available License, see LICENSE): not open source; no reuse in other products.
 
 import Foundation
-import Synchronization
 import Testing
 import ProjectKit
 
@@ -19,16 +18,17 @@ struct CommandRunnerTests {
     /// A helper's short lines, a download's progress say, are passed on as it writes them, not saved up
     /// until it exits.
     @Test func aLineArrivesWhileTheHelperIsStillRunning() async throws {
-        let clock = ContinuousClock()
-        let arrivals = Mutex<[String: ContinuousClock.Instant]>([:])
-        _ = try await CommandRunner.run(executable: URL(filePath: "/bin/sh"), arguments: [
-            "-c", "echo first; /bin/sleep 2; echo second",
+        // The helper goes on only once its first line has been passed on, so nothing here depends on timing:
+        // a line held back until the helper exits leaves it waiting until it gives up.
+        let received = FileManager.default.temporaryDirectory.appending(path: "cuecan-line-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: received) }
+        let output = try await CommandRunner.run(executable: URL(filePath: "/bin/sh"), arguments: [
+            "-c", "echo first; for i in $(/usr/bin/seq 500); do [ -e \"$0\" ] && exit 0; /bin/sleep 0.02; done; exit 1",
+            received.path(percentEncoded: false),
         ], onStandardOutput: { line in
-            arrivals.withLock { $0[line] = clock.now }
+            if line == "first" { FileManager.default.createFile(atPath: received.path(percentEncoded: false), contents: nil) }
         })
-        let times = arrivals.withLock { $0 }
-        let first = try #require(times["first"]), second = try #require(times["second"])
-        #expect(first.duration(to: second) > .seconds(1))
+        #expect(output.status == 0, "The first line arrived only after the helper had finished.")
     }
 
     @Test func cancellationStopsTheHelper() async throws {
